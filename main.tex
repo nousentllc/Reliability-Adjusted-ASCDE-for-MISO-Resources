@@ -1,0 +1,1470 @@
+\documentclass[11pt,letterpaper]{article}
+
+% =========================
+% Standard Preamble (Uriel Stack) + Dissertation-Grade Extras
+% =========================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+\usepackage{geometry}
+\geometry{left=0.75in,right=0.75in,top=0.75in,bottom=0.75in,headheight=15pt}
+
+\usepackage{amsmath,amsfonts,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{bm}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{siunitx}
+\sisetup{detect-all,group-separator={,},group-minimum-digits=3}
+
+\usepackage{enumitem}
+\setlist[itemize]{noitemsep,topsep=2pt,leftmargin=*}
+\setlist[enumerate]{noitemsep,topsep=2pt,leftmargin=*}
+
+\usepackage{microtype}
+\usepackage{xcolor}
+
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\usepackage{caption}
+\usepackage{subcaption}
+
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.75em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.75em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{0.75em}{}
+
+% --- Fancy headers/footers ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\textit{Reliability-Adjusted ASCDE for MISO Resources}}
+\rhead{\textit{LOLE/EUE $\rightarrow$ VOLL Substitution}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% --- Footnotes formatting ---
+\usepackage[bottom]{footmisc}
+\setlength{\footnotesep}{0.6\baselineskip}
+
+% --- Theorem environments ---
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+% --- Convenience macros ---
+\newcommand{\ASCDE}{\mathrm{ASCDE}}
+\newcommand{\ELCC}{\mathrm{ELCC}}
+\newcommand{\LOLE}{\mathrm{LOLE}}
+\newcommand{\EUE}{\mathrm{EUE}}
+\newcommand{\VOLL}{\mathrm{VOLL}}
+\newcommand{\CONE}{\mathrm{CONE}}
+\newcommand{\RelA}{\mathrm{RelA}}
+\newcommand{\RelB}{\mathrm{RelB}}
+\newcommand{\USDperMWh}{\$/\mathrm{MWh}}
+\newcommand{\CF}{\mathrm{CF}}
+
+% =========================
+% Title Block
+% =========================
+\title{\textbf{Reliability-Adjusted ASCDE for MISO Resources: LOLE/EUE to VOLL Substitution}}
+\author{Justin Candler \& Uriel}
+\date{July 2025 (Last Revision - Jan 2026)}
+
+\begin{document}
+\maketitle
+
+
+\begin{abstract}
+This paper integrates MISO Loss of Load Expectation (LOLE) study outputs—especially Expected Unserved Energy (EUE)—into the Adjusted System Cost of Delivered Electricity (ASCDE) framework as an explicit scarcity-cost module. We replace a purely accreditation-based reliability adder (CONE/Net-CONE style) with an outage-exposure monetization term using Value of Lost Load (VOLL), under two formulations: \emph{Rel\_A}, which allocates system-level scarcity intensity (EUE$\times$VOLL) per delivered MWh, and \emph{Rel\_B}, which applies an exposure proxy based on resource firmness via $(1-\ELCC)$ (and its generalized nonlinear extension $\phi(\ELCC;\gamma)$). The module is instantiated for baseline (planning-standard) and stress (scarcity) cases, with explicit unit normalization (MW-year to kW-year; delivered-MWh denominators) and special treatment for energy-limited resources (storage and demand response) via throughput-based normalization. Sensitivities to VOLL, EUE magnitude, and exposure nonlinearity are reported. Finally, we translate the results into operational decision rules for interconnection queue triage and RA procurement, including a hybrid reliability module that binds to the stronger of CONE-based and EUE$\times$VOLL signals under stress. A worked example (Exhibit B) provides full arithmetic reconciliation to the illustrative ranking table.
+\end{abstract}
+
+
+\newpage
+
+\tableofcontents
+
+\newpage
+
+% =========================
+% Nomenclature (Expanded, dissertation-grade)
+% =========================
+\section{Nomenclature}
+\label{sec:nomenclature}
+
+This section standardizes symbols, units, and interpretive conventions used throughout the reliability-adjusted ASCDE module. Where industry terms admit multiple definitions (notably LOLE), this manuscript adopts the \emph{study-specific} definition used in the cited MISO LOLE report and treats cross-metric conversions as non-trivial unless explicitly derived.\footnote{LOLE is not a single universal quantity in practice; it can be reported as expected \emph{days/year} (LOLE), expected \emph{hours/year} (LOLH), or event-frequency variants. Direct conversion between daily and hourly forms is generally not exact without distributional assumptions about event duration; see \cite{Stephen2021_LOLE}.}
+
+\vspace{0.5em}
+\noindent\textbf{Notation conventions.}
+\begin{itemize}
+  \item Indices: $i$ indexes resources (technology projects, bid tranches, or resource classes); $s$ indexes seasons; $z$ indexes locational zones (e.g., LRZs).
+  \item Units: costs are expressed in \$/MWh delivered unless otherwise stated; capacity costs in \$/kW-yr; reliability risk metrics in their native adequacy-study units.
+  \item Scenario labels: ``base'' denotes planning-standard assumptions; ``stress'' denotes scarcity-intensified assumptions (Section \ref{sec:assumptions_scope}).\footnote{Baseline vs.\ stress is \emph{not} a claim about realized outcomes; it is a scenario class bound to adequacy-study modeling assumptions. In production implementations, these labels should be mapped to named cases in the relevant planning year study \cite{MISO_LOLE_2026_2027}.}
+\end{itemize}
+
+\subsection{Core economic constructs}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.22\textwidth} p{0.72\textwidth}}
+\toprule
+\textbf{Symbol} & \textbf{Definition (units; notes)} \\
+\midrule
+$\ASCDE_i$ &
+Adjusted System Cost of Delivered Electricity for resource $i$ (\$/MWh delivered). An all-in cost construct net of market value offsets and including a reliability adder (Section \ref{sec:ascde_structure}). \\
+
+$C^{\mathrm{build}}_i$ &
+Build/Capex component (\$/MWh delivered or annualized \$/kW-yr, normalized to \$/MWh delivered). \\
+
+$C^{\mathrm{fixed\ O\&M}}_i$ &
+Fixed operations and maintenance component (\$/MWh delivered or annualized \$/kW-yr, normalized). \\
+
+$C^{\mathrm{var}}_i$ &
+Variable cost (fuel + variable O\&M, \$/MWh). \\
+
+$C^{\mathrm{tx}}_i$ &
+Transmission and interconnection/upgrade-related cost allocation (\$/MWh delivered or annualized \$/kW-yr normalized). \\
+
+$C^{\mathrm{storage}}_i$ &
+Storage-related costs for hybrid stacks (\$/MWh delivered), distinct from the reliability adder. \\
+
+$C_{\mathrm{Market},i}$ &
+Market value offset (\$/MWh delivered), defined as the expected monetized value of energy, ancillary services, and capacity accreditation revenues net of curtailment/congestion impacts.\footnote{To avoid ambiguity and double counting, production models should decompose $C_{\mathrm{Market}}$ into explicit components (e.g., energy, AS, capacity, congestion/curtailment) and define sign conventions. This manuscript treats $C_{\mathrm{Market}}$ as a \emph{credit} such that ASCDE subtracts it.} \\
+
+$v_i$ &
+Value/derate factor (dimensionless), typically representing deliverability, congestion, locational value, or other adjustments applied consistently across value and/or cost terms.\footnote{Because $v$ can overlap conceptually with congestion/curtailment impacts already reflected in $C_{\mathrm{Market}}$, an explicit double-count audit is required. If $v$ is applied to reduce energy value, do not also subtract an independent congestion penalty for the same mechanism unless the decomposition is clean.} \\
+
+\bottomrule
+\end{longtable}
+
+\subsection{Adequacy and reliability metrics}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.22\textwidth} p{0.72\textwidth}}
+\toprule
+\textbf{Symbol} & \textbf{Definition (units; notes)} \\
+\midrule
+$\LOLE$ &
+Loss of Load Expectation (typically expected days/year of shortfall risk). Definition is study-specific.\footnote{Some studies report LOLE in expected \emph{days/year} while also reporting LOLH (loss-of-load hours/year) or event-based variants. Conversions between these are not generally exact without additional assumptions. See \cite{Stephen2021_LOLE} and the NERC probabilistic guideline \cite{NERC_ProbAssess_Guideline}.} \\
+
+$\mathrm{LOLH}$ &
+Loss of Load Hours (expected hours/year of load not served), when reported. Included here as a distinct metric to prevent accidental unit substitution. \\
+
+$\EUE$ &
+Expected Unserved Energy (MWh over horizon or in normalized forms, defined below). Used to capture scarcity \emph{magnitude} rather than only frequency \cite{NERC_ProbAssess_Guideline}. \\
+
+$\EUE_{\mathrm{system}}$ &
+System-level EUE under a named study scenario (MWh over horizon or MWh/MW-yr depending on reporting). \\
+\midrule
+$\EUE_{\mathrm{MW\text{-}yr}}$ &
+EUE normalized as MWh per MW-year (MWh/MW-yr). When used in formulas, this manuscript converts to per kW-year explicitly. \\
+
+$\EUE_{\mathrm{kW\text{-}yr}}$ &
+EUE normalized as MWh per kW-year: $\EUE_{\mathrm{kW\text{-}yr}}=\EUE_{\mathrm{MW\text{-}yr}}/1000$. Included to enforce unit discipline. \\
+
+\bottomrule
+\end{longtable}
+
+\subsection{Reliability monetization and governance (VOLL)}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.22\textwidth} p{0.72\textwidth}}
+\toprule
+\textbf{Symbol} & \textbf{Definition (units; notes)} \\
+\midrule
+$\VOLL$ &
+Value of Lost Load (\$/MWh). A monetization factor used to price unserved energy. Treated as a scenario/governance lever with required sensitivity analysis \cite{ERCOT_VOLL_2013}. \\
+
+$\VOLL_{\mathrm{social}}$ &
+Welfare-theoretic VOLL (\$/MWh), representing estimated customer interruption costs (heterogeneous by class, duration, season). \\
+ 
+$\VOLL_{\mathrm{mkt}}$ &
+Market-design or tariff-linked ``VOLL'' / scarcity pricing reference (\$/MWh), which may be tied to price caps or operating reserve scarcity constructs rather than welfare costs.\footnote{ISO/RTO uses of ``VOLL'' can refer to market design parameters (e.g., scarcity pricing caps) and may diverge materially from welfare estimates. This manuscript allows either interpretation but requires explicit labeling and sensitivity \cite{MISO_VOLL_2022}.} \\
+
+\bottomrule
+\end{longtable}
+
+\subsection{Accreditation and capacity-cost proxies}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.22\textwidth} p{0.72\textwidth}}
+\toprule
+\textbf{Symbol} & \textbf{Definition (units; notes)} \\
+\midrule
+$\ELCC_i$ &
+Effective Load Carrying Capability of resource $i$ (dimensionless fraction of nameplate MW credited for adequacy). May be seasonal and locational in practice. \\
+
+$\CONE$ &
+Cost of New Entry (\$/kW-yr), used as a planning/capacity construct and frequently embedded in reliability-based demand curves and related adequacy frameworks \cite{MISO_RBDC_2022, MISO_CONE_Update_2024}. \\
+
+$C_{\mathrm{Reliability},i}^{\mathrm{CONE}}$ &
+CONE-based reliability proxy term for resource $i$ (mapped into \$/MWh delivered via normalization). \\
+
+\bottomrule
+\end{longtable}
+
+\subsection{Energy normalization and throughput (including storage/DR)}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.22\textwidth} p{0.72\textwidth}}
+\toprule
+\textbf{Symbol} & \textbf{Definition (units; notes)} \\
+\midrule
+$\mathrm{CF}_i$ &
+Capacity factor for resource $i$ (dimensionless). Used for generator energy normalization only when resource energy output is well described by annual average output. \\
+
+$\mathrm{MWh}_{\mathrm{yr,kW},i}$ &
+Annual MWh delivered per kW-year for generator-like resources: $\mathrm{MWh}_{\mathrm{yr,kW},i}=\mathrm{CF}_i\cdot 8760$ (MWh/kW-yr). \\
+
+$\eta$ &
+Battery round-trip (or discharge) efficiency (dimensionless), used to map charging energy into discharge throughput.\footnote{If the ASCDE model treats charging energy costs explicitly, ensure $\eta$ is applied consistently to avoid overstating battery-delivered MWh.} \\
+
+$N_{\mathrm{cycles}}$ &
+Assumed equivalent full cycles per year for storage (cycles/yr). Scenario-dependent; must be declared for base and stress cases. \\
+
+$\mathrm{MWh}_{\mathrm{yr,kW}}^{\mathrm{batt}}$ &
+Effective annual discharge energy per kW-year for a 4-hour battery:
+$\mathrm{MWh}_{\mathrm{yr,kW}}^{\mathrm{batt}}=\eta\cdot N_{\mathrm{cycles}}\cdot 4$ (MWh/kW-yr).\footnote{This replaces CF for storage. Without an explicit throughput assumption, any \$/MWh reliability adder for storage is under-identified.} \\
+
+$\Delta h_{\mathrm{curt}}$ &
+Committed/realized annual curtailment hours for DR/EE (hours/yr). \\
+
+$\rho$ &
+DR/EE performance factor: average curtailed kW per enrolled kW (dimensionless), used to convert enrolled capacity into delivered curtailed energy. \\
+
+$\mathrm{MWh}_{\mathrm{yr,kW}}^{\mathrm{DR}}$ &
+Effective annual curtailed MWh per enrolled kW-year:
+$\mathrm{MWh}_{\mathrm{yr,kW}}^{\mathrm{DR}}=\Delta h_{\mathrm{curt}}\cdot \rho/1000$ (MWh/kW-yr), if $\Delta h_{\mathrm{curt}}$ is in hours and $\rho$ is in kW per kW. \\
+
+\bottomrule
+\end{longtable}
+
+\subsection{Reliability adder variants and exposure mappings}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.22\textwidth} p{0.72\textwidth}}
+\toprule
+\textbf{Symbol} & \textbf{Definition (units; notes)} \\
+\midrule
+$C_{\mathrm{Reliability},i}^{\RelA}$ &
+Rel\_A reliability adder (\$/MWh delivered): system scarcity intensity allocation using $\EUE_{\mathrm{system}}\times\VOLL$ normalized by delivered MWh. Not causal attribution.\footnote{Rel\_A allocates system-level scarcity magnitude across resources by delivered energy volume. It should be described as a scarcity-intensity adder rather than a technology-specific reliability impact measure.} \\
+
+$C_{\mathrm{Reliability},i}^{\RelB}$ &
+Rel\_B reliability adder (\$/MWh delivered): Rel\_A scaled by an exposure proxy (e.g., $1-\ELCC_i$ or $\phi(\ELCC_i;\gamma)$), intended to penalize low-adequacy resources more under scarcity. \\
+
+$\phi(\ELCC_i;\gamma)$ &
+Generalized exposure mapping: $\phi(\ELCC_i;\gamma)=(1-\ELCC_i)^\gamma$, $\gamma\ge 1$. Used to test sensitivity to nonlinear exposure assumptions. \\
+
+$\gamma$ &
+Exposure convexity parameter (dimensionless). $\gamma=1$ corresponds to linear exposure; larger values amplify penalties for low-ELCC assets. \\
+
+\bottomrule
+\end{longtable}
+
+% --- End Nomenclature ---
+
+\newpage
+
+% =========================
+% Assumptions and Scope (Expanded, dissertation-grade)
+% =========================
+\section{Assumptions and Scope}
+\label{sec:assumptions_scope}
+
+This section declares the modeling boundary, scenario taxonomy, and governance levers required for the reliability-adjusted ASCDE module to remain interpretable and auditable. The central design choice is to import \emph{system-level} scarcity magnitude (via $\EUE_{\mathrm{system}}$) into an ASCDE reliability adder monetized by $\VOLL$, while explicitly separating (i) welfare valuation from (ii) market-design scarcity constructs.\footnote{ISO/RTO usage of ``VOLL'' can denote a tariff-linked parameter (e.g., scarcity pricing cap) rather than a welfare estimate of customer interruption costs. This manuscript therefore distinguishes $\VOLL_{\mathrm{social}}$ and $\VOLL_{\mathrm{mkt}}$ and requires explicit labeling in outputs \cite{MISO_VOLL_2022, ERCOT_VOLL_2013}.}
+
+\subsection{Scope boundary: what this module is (and is not)}
+
+\subsubsection{In scope}
+\begin{itemize}
+  \item \textbf{Economic ranking layer:} A reliability adder for ASCDE that scales with modeled scarcity magnitude. The intent is to produce a ranking signal that is \emph{stress-responsive} (i.e., it increases as $\EUE_{\mathrm{system}}$ increases).
+  \item \textbf{Queue triage and procurement scoring:} A module that can be used to (i) triage interconnection queue candidates under scarcity posture and (ii) score RA procurement bids using a scarcity-indexed penalty.
+  \item \textbf{Compatibility with ELCC and RA constructs:} The module accepts ELCC as an input (potentially seasonal and zonal) and can be parameterized to align with ISO planning processes.\footnote{This module is not a substitute for RA counting rules, PRM, or resource qualification standards; it is a supplementary economic valuation layer.}
+\end{itemize}
+
+\subsubsection{Out of scope}
+\begin{itemize}
+  \item \textbf{Replacing the planning criterion:} The module does not set or revise the LOLE criterion, PRM, or the RA requirement itself.\footnote{It may inform \emph{how} resources are ranked or selected under a given requirement; it does not determine the requirement.}
+  \item \textbf{Causal attribution of reliability impacts:} Rel\_A and Rel\_B do not estimate the marginal reliability contribution $\partial \EUE / \partial \mathrm{MW}$ by resource type or location. They allocate/scale \emph{system} scarcity intensity across resources.\footnote{If marginal reliability impact curves or technology-specific risk contribution measures are available, they should replace the reduced-form exposure mapping; see Section \ref{sec:limitations}.}
+  \item \textbf{Full market simulation:} $C_{\mathrm{Market}}$ is treated as an input offset. The module does not endogenously simulate LMPs, ORDC-like scarcity pricing, uplift, or ancillary co-optimization.\footnote{Those may be upstream models feeding $C_{\mathrm{Market}}$; this section focuses on the reliability cost internalization.}
+\end{itemize}
+
+\subsection{Interpretation discipline: ``scarcity intensity'' vs.\ ``resource-caused risk''}
+\label{sec:scarcity_intensity_discipline}
+
+A recurring interpretive failure in reliability-cost adders is the implicit claim that the resulting $\$/\mathrm{MWh}$ term is a causal measure of a resource's contribution to scarcity. This manuscript does \emph{not} make that claim.
+
+\begin{itemize}
+  \item \textbf{Rel\_A} is a \emph{scarcity intensity allocation}: it spreads the system's modeled unserved energy cost over a resource's delivered energy volume.
+  \item \textbf{Rel\_B} is a scarcity intensity allocation \emph{scaled} by a reduced-form exposure mapping (e.g., $1-\ELCC$) intended to approximate differential vulnerability under scarcity.
+\end{itemize}
+
+\noindent This is defensible when marginal risk attribution is unavailable or too costly to produce, but the limitation must be explicitly stated in each policy recommendation.\footnote{See NERC guidance on probabilistic adequacy metrics for distinctions between frequency- and magnitude-based risk measures; EUE is a magnitude metric and is not inherently resource-attributive unless computed under marginal perturbations \cite{NERC_ProbAssess_Guideline}.}
+
+\subsection{Scenario taxonomy: baseline vs.\ stress}
+\label{sec:scenario_taxonomy}
+
+The reliability adder depends linearly on $\EUE_{\mathrm{system}}$ and $\VOLL$. Therefore, scenario definition is not cosmetic; it is the primary driver of results. We define two scenario classes:
+
+\begin{definition}[Baseline (planning-standard) scenario]
+A planning-standard scenario uses the adequacy study's reference assumptions: typical weather distributions, reference forced outage rates, expected interchange support, and the study's modeling enhancements and constraints as published for the relevant planning year \cite{MISO_LOLE_2026_2027}.
+\end{definition}
+
+\begin{definition}[Stress (scarcity-intensified) scenario]
+A stress scenario modifies one or more drivers to represent a scarcity posture, such as tail weather, elevated outages, reduced imports, renewable drought, or fuel deliverability constraints, producing materially higher $\EUE_{\mathrm{system}}$.\footnote{A stress scenario is not an assertion that scarcity will occur; it is a decision posture used to test robustness of rankings to plausible adverse conditions.}
+\end{definition}
+
+\subsubsection{Scenario harness (reproducible template)}
+Table \ref{tab:scenario_harness} provides a reusable stress-harness template that makes baseline/stress distinctions explicit and auditable.%
+\footnote{In production, bind each row to a named MISO LOLE study case and report the mapping in Appendix \ref{app:instantiation}. MISO reports seasonal and evolving risk distributions; use those seasonal scenario outputs when available \cite{MISO_LOLE_2026_2027}.}
+
+\begin{table}[h!]
+\centering
+\small
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{0.28\textwidth} p{0.31\textwidth} p{0.31\textwidth}}
+\toprule
+\textbf{Driver} & \textbf{Baseline (planning-standard)} & \textbf{Stress (scarcity-intensified)} \\
+\midrule
+Weather year class &
+Study reference weather distribution (typical ensemble) &
+Tail-weather subset (cold/heat extremes; correlated load spikes) \\
+\addlinespace
+Forced outage rates &
+Reference FOR/EFORd assumptions &
+Elevated outage multiplier (technology-specific or system-wide) \\
+\addlinespace
+Imports / interchange support &
+Expected interchange availability &
+Import derate / reduced interchange availability \\
+\addlinespace
+VRE availability correlation &
+Reference wind/solar distributions &
+Renewable drought (correlated low wind / low solar during peak risk windows) \\
+\addlinespace
+Fuel deliverability / gas constraints &
+Reference deliverability assumptions &
+Fuel constraint toggle (winter gas deliverability stress; curtailment risk) \\
+\addlinespace
+Transmission deliverability &
+Reference transfer capability and constraints &
+Deliverability derate or binding transfer constraints (LRZ-specific) \\
+\addlinespace
+Demand response availability &
+Contracted/typical performance &
+Performance derate / limited dispatch hours / activation failure probability \\
+\bottomrule
+\end{tabular}
+\caption{Scenario harness template. Bind each driver to specific named MISO LOLE study cases when instantiating baseline and stress.}
+\label{tab:scenario_harness}
+\end{table}
+
+\subsection{Seasonal and locational heterogeneity (required in production)}
+\label{sec:seasonal_lrz}
+
+MISO's adequacy risk is increasingly seasonal and location-sensitive; annual averaging can obscure winter- or zone-concentrated scarcity.\footnote{MISO LOLE reporting emphasizes shifting seasonal risk and provides supplemental metrics including seasonal EUE; production implementations should use seasonal EUE and seasonal ELCC where available \cite{MISO_LOLE_2026_2027}.}
+
+Accordingly, a production implementation should compute the reliability adder at the $(s,z)$ level:
+\begin{equation}
+C_{\mathrm{Reliability},i}^{(s,z)}
+=
+\frac{\EUE_{\mathrm{system}}^{(s,z)}\cdot \VOLL^{(s)}\cdot \phi(\ELCC_i^{(s,z)};\gamma)}{\mathrm{MWh}_{\mathrm{yr,kW},i}^{(s)}},
+\end{equation}
+and aggregate across seasons/zones using explicit weights:
+\begin{equation}
+C_{\mathrm{Reliability},i}
+=
+\sum_{s}\sum_{z} w_{s,z}\,C_{\mathrm{Reliability},i}^{(s,z)},
+\qquad
+\sum_{s}\sum_{z} w_{s,z}=1.
+\end{equation}
+
+\noindent The weights $w_{s,z}$ may be based on (i) seasonal load share, (ii) seasonal scarcity posture (risk-weighted), or (iii) policy-defined emphasis (e.g., winter adequacy focus).\footnote{If the objective is scarcity-robust procurement, risk-weighted seasonal emphasis is often defensible; however, the weighting choice is a normative policy lever and must be disclosed.}
+
+\subsection{Energy normalization assumptions (generator vs.\ storage vs.\ DR)}
+\label{sec:normalization_assumptions}
+
+All reliability adders in this manuscript are expressed as \$/MWh \emph{delivered}, which requires a denominator describing annual delivered MWh per kW-year. This is trivial for generator-like resources but under-identified for energy-limited resources.
+
+\subsubsection{Generator-like resources}
+For generator-like resources (thermal, wind, solar), annual delivered energy per kW-year is approximated as:
+\begin{equation}
+\mathrm{MWh}_{\mathrm{yr,kW},i}=\mathrm{CF}_i\cdot 8760.
+\end{equation}
+This approximation is acceptable when CF is estimated consistently with the period and scenario used in the market value model.\footnote{If stress scenarios imply systematic curtailment or forced-outage changes, CF should be scenario-adjusted or the denominator should be replaced with an effective delivered-energy estimate from dispatch simulation.}
+
+\subsubsection{Storage}
+Storage requires explicit throughput assumptions (Section \ref{sec:storage_norm}). In this module, we treat annual discharge energy as:
+\begin{equation}
+\mathrm{MWh}_{\mathrm{yr,kW}}^{\mathrm{batt}}=\eta\cdot N_{\mathrm{cycles}}\cdot 4,
+\end{equation}
+with $N_{\mathrm{cycles}}$ specified separately for baseline and stress.%
+\footnote{This is a \emph{governance requirement}: any table or ranking that includes storage must declare $(\eta,N_{\mathrm{cycles}})$ or the reliability adder becomes un-auditable.}
+
+\subsubsection{Demand response / energy efficiency}
+DR/EE requires a performance and duration model. At minimum:
+\begin{equation}
+\mathrm{MWh}_{\mathrm{yr,kW}}^{\mathrm{DR}}
+=
+\frac{\Delta h_{\mathrm{curt}}\cdot \rho}{1000},
+\end{equation}
+with $\Delta h_{\mathrm{curt}}$ and $\rho$ scenario-bound and accompanied by P50/P90 performance assumptions.\footnote{DR/EE is frequently capacity-centric in RA contexts; converting to energy-normalized \$/MWh requires a declared activation/throughput model. If the procurement objective is primarily RA MW, supplement ASCDE with RA-MW-based ranking metrics in the policy section.}
+
+\subsection{Governance levers (must be disclosed in every results table)}
+\label{sec:governance_levers}
+
+The following are \emph{decision levers} (not empirical facts) and must be disclosed whenever numerical results are shown:
+
+\begin{itemize}
+  \item \textbf{$\VOLL$ choice:} $\VOLL_{\mathrm{social}}$ vs $\VOLL_{\mathrm{mkt}}$, baseline value, and sensitivity band \cite{ERCOT_VOLL_2013, MISO_VOLL_2022}.
+  \item \textbf{Scenario class binding:} named adequacy-study case(s) used for baseline and stress EUE extraction \cite{MISO_LOLE_2026_2027}.
+  \item \textbf{Exposure mapping:} $(1-\ELCC)$ vs $\phi(\ELCC;\gamma)$, and the selected $\gamma$.
+  \item \textbf{Seasonal weights:} if using $(s,z)$ decomposition, report $w_{s,z}$.
+  \item \textbf{Storage and DR throughput:} $(\eta,N_{\mathrm{cycles}})$ for storage and $(\Delta h_{\mathrm{curt}},\rho)$ for DR/EE.
+  \item \textbf{Market value decomposition:} definition/sign convention of $C_{\mathrm{Market}}$ and relationship to $v$.
+\end{itemize}
+
+\subsection{Double-counting audit (required checklist)}
+\label{sec:double_count_audit}
+
+Because ASCDE combines cost components, market credits, deliverability factors, and reliability adders, the main structural risk is double counting. Before publishing results, apply the following audit:
+
+\begin{enumerate}
+  \item \textbf{$v$ vs.\ congestion/curtailment:} If $v$ reduces energy value due to deliverability/congestion, do not also subtract a separate congestion penalty inside $C_{\mathrm{Market}}$ unless explicitly decomposed and justified.
+  \item \textbf{ELCC counted twice:} If capacity revenues in $C_{\mathrm{Market}}$ already scale with ELCC, be explicit that Rel\_B applies an additional scarcity exposure penalty and justify why both are needed (e.g., capacity price reflects planning margin; Rel\_B reflects scarcity magnitude).
+  \item \textbf{Storage throughput consistency:} If storage value in $C_{\mathrm{Market}}$ assumes a certain annual dispatch profile, the denominator used in reliability adders must reflect the same throughput assumptions.
+  \item \textbf{Scenario coherence:} Baseline/stress EUE, CF/throughput, and $C_{\mathrm{Market}}$ should be scenario-consistent. Mixing baseline CF with stress EUE can bias adders downward.
+\end{enumerate}
+
+\subsection{Minimum reporting standard (``what must appear in the table notes'')}
+Any table reporting $\ASCDE$ values under Rel\_A or Rel\_B should include a short table note stating:
+\begin{itemize}
+  \item The MISO LOLE study and the baseline/stress scenario case names used to extract $\EUE_{\mathrm{system}}$.
+  \item The $\VOLL$ value and whether it is treated as $\VOLL_{\mathrm{social}}$ or $\VOLL_{\mathrm{mkt}}$.
+  \item The exposure mapping (Rel\_A vs Rel\_B; and if Rel\_B, whether $\gamma=1$ or other).
+  \item Any non-trivial throughput assumptions for storage and DR/EE.
+\end{itemize}
+
+% =========================
+% End Assumptions and Scope
+% =========================
+\newpage
+
+% =========================
+% Problem Statement and Modeling Philosophy (Dissertation-grade)
+% =========================
+\section{Problem Statement and Modeling Philosophy}
+\label{sec:problem_philosophy}
+
+Resource selection, interconnection queue triage, and RA procurement decisions in MISO are increasingly constrained by (i) seasonal reliability risk (notably winter), (ii) correlated scarcity drivers (weather, outages, fuel deliverability), and (iii) heterogeneous deliverability across locations and interface constraints. Meanwhile, many investment screens and procurement heuristics still lean on \emph{static} or weakly-coupled proxies—e.g., average LCOE, annual capacity factors, and accreditation-only penalties—that can fail to represent the \emph{magnitude} of scarcity exposure revealed by probabilistic adequacy studies.\footnote{Probabilistic assessments typically report both frequency-like reliability metrics (e.g., LOLE) and magnitude-like metrics (e.g., EUE). Using only frequency-like criteria can miss severity dynamics that matter economically and operationally; see the NERC probabilistic guideline \cite{NERC_ProbAssess_Guideline} and discussion of LOLE interpretation in \cite{Stephen2021_LOLE}.}
+
+This manuscript introduces a reliability-adjusted ASCDE module that explicitly incorporates scarcity magnitude by monetizing EUE via VOLL. The objective is not merely to re-label a cost adder, but to provide a \emph{coherent shadow-price interface} between probabilistic adequacy outputs (LOLE/EUE) and economic ranking or bid-scoring workflows.\footnote{MISO publishes planning-year LOLE results with supplemental metrics that can be translated into an economic scarcity exposure term when paired with an explicit VOLL governance parameter; see \cite{MISO_LOLE_2026_2027, MISO_VOLL_2022}.}
+
+\subsection{Core tension: planning criterion vs.\ economic scarcity exposure}
+\label{sec:tension_planning_vs_econ}
+
+MISO’s adequacy framework is anchored to reliability criteria and planning constructs (e.g., LOLE-based targets, PRM, and accredited capacity contributions). These determine \emph{how much} adequacy is required. However, the \emph{economic consequence} of shortfall risk is not fully captured by accreditation-only adders unless the scarcity magnitude and valuation are explicitly modeled.
+
+\paragraph{Why accreditation-only penalties can be insufficient.}
+A CONE-based penalty of the form
+\begin{equation}
+C_{\mathrm{Reliability},i}^{\mathrm{CONE}}
+=
+\frac{\left(1-\ELCC_i\right)\CONE}{\mathrm{MWh}_{\mathrm{yr,kW},i}}
+\end{equation}
+implicitly assumes that the economic meaning of non-firmness is adequately proxied by a static annualized entrant cost and an energy normalization term. This may be a defensible \emph{planning} proxy but it is not inherently scarcity-responsive: if modeled scarcity magnitude rises (higher EUE under stress), the penalty does not increase unless CONE or ELCC changes.\footnote{CONE is a planning construct used in demand curves and capacity market design and is often updated on multi-year cadences, whereas scarcity magnitude can shift materially year-to-year or season-to-season. See MISO material on demand curve and CONE usage \cite{MISO_RBDC_2022, MISO_CONE_Update_2024}.}
+
+\paragraph{Why EUE-based monetization is the appropriate bridge.}
+EUE directly measures expected unserved energy magnitude under a scenario. If one accepts an explicit valuation of unserved energy (VOLL), then an EUE$\times$VOLL term is the natural economic bridge from adequacy risk magnitude to welfare or policy-cost exposure.\footnote{This does not claim that VOLL used in market design equals welfare VOLL; rather, it makes the valuation explicit and subject to sensitivity \cite{ERCOT_VOLL_2013, MISO_VOLL_2022}.}
+
+\subsection{The reliability shadow price: from EUE to MRV}
+\label{sec:mrV_bridge}
+
+The economically coherent object is the \emph{marginal reliability value} of capacity or deliverable power under scarcity posture. In an EUE framework, a canonical expression is:
+\begin{equation}
+\mathrm{MRV}
+=
+-\VOLL \cdot \frac{\partial \EUE}{\partial \mathrm{MW}},
+\label{eq:mrv}
+\end{equation}
+where $\partial \EUE / \partial \mathrm{MW}$ is the marginal reduction in expected unserved energy from adding 1 MW of the resource at the relevant location, season, and operational constraints.\footnote{Equation \eqref{eq:mrv} is the shadow-price form: if you can estimate marginal EUE reduction (or marginal LOLE reduction tied to EUE), you can price reliability directly. Many planning studies publish levels (LOLE/EUE) rather than marginal derivatives; obtaining marginal derivatives often requires perturbation runs or response surface fitting.}
+
+\subsubsection{Why this paper uses level EUE rather than marginal EUE}
+In many operational settings (queue triage, early-stage screening, fast-cycle procurement scoring), marginal derivatives are not available. This module therefore uses \emph{level} EUE as a \emph{scarcity intensity signal} and allocates that intensity to resources via normalization and exposure mappings (Rel\_A / Rel\_B). The intent is to preserve the correct monotonicity:
+\begin{equation}
+\EUE \uparrow \ \Rightarrow\ C_{\mathrm{Reliability}} \uparrow,
+\qquad
+\VOLL \uparrow \ \Rightarrow\ C_{\mathrm{Reliability}} \uparrow,
+\end{equation}
+even when marginal derivatives are unavailable.\footnote{This is a second-best construction: it is directionally consistent with the shadow-price logic but is not a causal estimate of marginal benefit by technology. The limitation is addressed explicitly in Section \ref{sec:limitations}.}
+
+\subsection{Design principles (what we must guarantee)}
+\label{sec:design_principles}
+
+A reliability-adjusted ASCDE module should satisfy the following principles.
+
+\begin{proposition}[Dimensional consistency]
+Any reliability term expressed as \$/MWh delivered must be computable as:
+\[
+\frac{(\text{risk magnitude in MWh per kW-year})\times(\$/\mathrm{MWh})}{(\text{delivered MWh per kW-year})}.
+\]
+\end{proposition}
+
+\begin{proof}
+Let the numerator be $\EUE_{\mathrm{kW\text{-}yr}}\cdot \VOLL$, units: (MWh/kW-yr)$\cdot$(\$/MWh) = \$/kW-yr. Divide by delivered MWh per kW-year: (MWh/kW-yr) to obtain \$/MWh. \qedhere
+\end{proof}
+
+\begin{proposition}[Scarcity responsiveness]
+For fixed normalization and exposure mapping, the reliability adder must be non-decreasing in both $\EUE_{\mathrm{system}}$ and $\VOLL$.
+\end{proposition}
+
+\begin{proof}
+Rel\_A and Rel\_B are linear in $\EUE_{\mathrm{system}}$ and $\VOLL$ with nonnegative coefficients under standard assumptions ($\EUE\ge0$, $\VOLL\ge0$, delivered MWh $>0$, exposure $\ge0$). \qedhere
+\end{proof}
+
+\begin{proposition}[Auditability / governance]
+Any computed reliability adder for storage or DR must be accompanied by an explicit throughput model, otherwise the \$/MWh is under-identified.
+\end{proposition}
+
+\begin{proof}
+If delivered MWh per kW-year is undefined (or arbitrarily assumed), then scaling by that denominator can produce arbitrarily large or small \$/MWh values without changing scarcity magnitude. Therefore, throughput assumptions are required inputs for identifiability. \qedhere
+\end{proof}
+
+\subsection{Why we need Rel\_A and Rel\_B (two distinct questions)}
+\label{sec:why_relA_relB}
+
+Rel\_A and Rel\_B answer two different questions:
+
+\begin{itemize}
+  \item \textbf{Rel\_A (scarcity intensity allocation):} ``Given system scarcity magnitude under a scenario, what is the implied scarcity cost intensity per delivered MWh of a resource (conditional on its energy volume)?'' This is useful when the policy goal is to keep the ranking tied tightly to system scarcity posture without embedding strong assumptions about technology-specific exposure.\footnote{Rel\_A is intentionally conservative in attribution: it does not assert that low-ELCC resources cause scarcity; it asserts that system scarcity implies a scarcity-intensity environment in which delivered energy competes with shortfall risk.}
+  \item \textbf{Rel\_B (exposure-scaled allocation):} ``How should scarcity intensity be distributed across resources when some resources are systematically less aligned with scarcity hours (low ELCC)?'' This introduces a reduced-form exposure mapping, typically $(1-\ELCC)$ or $\phi(\ELCC;\gamma)$.%
+  \footnote{Rel\_B encodes a normative assumption: that low-ELCC resources are more exposed to scarcity hours. This is generally directionally plausible in adequacy contexts but should be treated as a modeling choice subject to sensitivity, especially when seasonal ELCC varies.}
+\end{itemize}
+
+\subsection{Avoiding category errors: welfare valuation vs market construct}
+\label{sec:welfare_vs_market}
+
+The module can be instantiated under either a welfare or market-design interpretation of VOLL:
+
+\begin{itemize}
+  \item \textbf{Welfare interpretation:} Use $\VOLL_{\mathrm{social}}$ grounded in interruption cost studies, potentially differentiated by season and customer class. This aligns the reliability term with a welfare-cost narrative.\footnote{VOLL literature shows substantial heterogeneity by customer segment, duration, season, and region; see \cite{ERCOT_VOLL_2013}.}
+  \item \textbf{Market-design interpretation:} Use $\VOLL_{\mathrm{mkt}}$ consistent with tariff or scarcity pricing reference points. This aligns the reliability term with a market-policy exposure narrative.\footnote{ISO presentations and market design materials may define VOLL in the context of scarcity pricing constructs; see \cite{MISO_VOLL_2022}.}
+\end{itemize}
+
+In both cases, the valuation is a governance lever and must be disclosed alongside sensitivity bands. This is not optional: without explicit VOLL governance, a reliability adder is either uninterpretable or implicitly embeds hidden policy assumptions.
+
+\subsection{Research questions and deliverables of this module}
+\label{sec:research_questions}
+
+This module is designed to produce concrete outputs suitable for decision-making:
+
+\begin{enumerate}
+  \item \textbf{A reliability-adjusted ASCDE ranking} under baseline and stress scenario classes.
+  \item \textbf{A sensitivity surface} for VOLL, EUE, and exposure convexity $\gamma$.
+  \item \textbf{A queue triage rule} (hybrid reliability term or stress-first ranking) that is both scarcity-responsive and auditable.
+  \item \textbf{A procurement scoring rule} that escalates automatically as LOLE/EUE projections worsen.\footnote{This connects to institutional ``scarcity posture'' governance: procurement can adopt a stress-weighted posture in years when seasonal risk is concentrated or worsening.}
+\end{enumerate}
+
+\subsection{What would make this framework strictly stronger (upgrade path)}
+\label{sec:upgrade_path}
+
+A stricter, causally grounded version replaces exposure proxies with marginal reliability impacts. Specifically, if the planning study or a supplementary model provides $\partial \EUE/\partial \mathrm{MW}$ (or approximations by resource class, season, and location), then the reliability adder can be expressed as a resource-specific shadow price consistent with \eqref{eq:mrv}.%
+\footnote{In practice this can be approximated by perturbation runs: add a small amount of resource capacity in a given zone/season and recompute EUE. The resulting finite difference yields a local derivative and a direct reliability value.}
+
+\newpage
+
+% =========================
+% ASCDE Structure and the Reliability Term (Dissertation-grade)
+% =========================
+\section{ASCDE Structure and the Reliability Term}
+\label{sec:ascde_structure}
+
+This section formalizes ASCDE as an economic aggregation of (i) resource cost components, (ii) market value offsets, and (iii) an explicit reliability adder. The intent is to make the reliability substitution (CONE proxy $\rightarrow$ EUE$\times$VOLL) mathematically precise while preventing common failure modes: ambiguous sign conventions, inconsistent normalization, and double counting across deliverability factors, congestion/curtailment impacts, and capacity accreditation.\footnote{Most ``all-in'' cost frameworks fail in practice not because of the core formula, but because of silent inconsistencies between how market value is computed and how deliverability/curtailment adjustments are applied. This section makes those linkages explicit so the reliability adder can be interpreted cleanly.}
+
+\subsection{Canonical ASCDE decomposition}
+\label{sec:ascde_decomposition}
+
+We define ASCDE for resource $i$ under scenario class $\omega\in\{\mathrm{base},\mathrm{stress}\}$ as:
+\begin{equation}
+\ASCDE_i^{(\omega)}
+=
+C^{\mathrm{sys}}_i
++
+C^{\mathrm{Reliability}}_i{}^{(\omega)}
+-
+C^{\mathrm{Market}}_i{}^{(\omega)},
+\label{eq:ascde_master}
+\end{equation}
+where
+\begin{equation}
+C^{\mathrm{sys}}_i
+=
+C^{\mathrm{build}}_i
++
+C^{\mathrm{fixed\ O\&M}}_i
++
+C^{\mathrm{var}}_i
++
+C^{\mathrm{tx}}_i
++
+C^{\mathrm{storage}}_i.
+\label{eq:csys}
+\end{equation}
+
+\paragraph{Interpretation.}
+Equation \eqref{eq:ascde_master} is a net-cost identity: ASCDE is \emph{gross system cost} plus \emph{reliability adder} minus \emph{market value offsets}. The reliability term is explicitly scenario-dependent; market value offsets may also be scenario-dependent if scarcity conditions affect prices, dispatch, or ancillary value.
+
+\subsection{Market value offset decomposition (required for defensibility)}
+\label{sec:market_value_decomp}
+
+A scalar $C^{\mathrm{Market}}$ is insufficiently interpretable unless decomposed. We therefore define:
+\begin{equation}
+C^{\mathrm{Market}}_i{}^{(\omega)}
+=
+C^{\mathrm{Energy}}_i{}^{(\omega)}
++
+C^{\mathrm{AS}}_i{}^{(\omega)}
++
+C^{\mathrm{Capacity}}_i{}^{(\omega)}
+-
+C^{\mathrm{Curtail/Cong}}_i{}^{(\omega)}.
+\label{eq:cmarket_decomp}
+\end{equation}
+
+\begin{itemize}
+  \item $C^{\mathrm{Energy}}$: expected energy value (\$/MWh delivered), typically derived from price $\times$ output.
+  \item $C^{\mathrm{AS}}$: expected ancillary services value (\$/MWh delivered equivalent), derived from AS awards/prices and participation constraints.
+  \item $C^{\mathrm{Capacity}}$: expected capacity/RA value (\$/MWh delivered equivalent or directly as \$/kW-yr normalized).\footnote{Capacity value may be reported naturally as \$/kW-yr. If so, convert to \$/MWh delivered using the same delivered-energy normalization used elsewhere to preserve internal consistency.}
+  \item $C^{\mathrm{Curtail/Cong}}$: penalty (or negative value) representing curtailment and congestion impacts not otherwise captured.\footnote{If curtailment is already reflected by using \emph{delivered} energy rather than potential energy in the denominator, then do not add a separate curtailment penalty unless it captures a distinct mechanism (e.g., lost capacity payments due to deliverability failure).}
+\end{itemize}
+
+\paragraph{Sign convention.}
+We treat $C^{\mathrm{Market}}$ as a \emph{credit} and subtract it in \eqref{eq:ascde_master}. Therefore higher expected market value reduces ASCDE and improves ranking.
+
+\subsection{Deliverability/value factor v: definitions and permissible uses}
+\label{sec:v_factor}
+
+The scalar factor $v_i$ is used in the excerpted table as an adjustment. However, $v$ is frequently overloaded and can induce double counting. We restrict its use to one of the following \emph{declared} roles:
+
+\begin{enumerate}
+  \item \textbf{Value derate:} Apply $v_i\in[0,1]$ multiplicatively to one or more components of $C^{\mathrm{Market}}$:
+  \[
+  C^{\mathrm{Energy}} \leftarrow v_i\,C^{\mathrm{Energy}},\quad
+  C^{\mathrm{AS}} \leftarrow v_i\,C^{\mathrm{AS}},\quad
+  C^{\mathrm{Capacity}} \leftarrow v_i\,C^{\mathrm{Capacity}}.
+  \]
+  This is appropriate when $v$ reflects deliverability/curtailment constraints that reduce realizable value.
+
+  \item \textbf{Cost uplift:} Apply $v_i\ge 1$ as a multiplier on selected cost components (e.g., interconnection upgrades) when $v$ represents cost escalation due to deliverability constraints.
+  
+  \item \textbf{No use:} If deliverability and congestion are already modeled explicitly inside $C^{\mathrm{Curtail/Cong}}$ or the dispatch/price model that generated $C^{\mathrm{Energy}}$, then $v$ should be set to 1 and omitted for transparency.
+\end{enumerate}
+
+\begin{remark}[Prohibited ambiguity]
+It is \emph{not} permissible to apply $v$ simultaneously as both a value derate and a congestion penalty embedded in $C^{\mathrm{Curtail/Cong}}$ unless the decomposition is proven non-overlapping.
+\end{remark}
+
+\subsection{Double counting control: a structural lemma}
+\label{sec:double_count_lemma}
+
+We formalize the main double-counting risk in ASCDE frameworks.
+
+\begin{proposition}[No double counting of deliverability/curtailment]
+Suppose the delivered-energy normalization in ASCDE uses \emph{delivered} MWh that already reflect curtailment and deliverability constraints under scenario $\omega$. If, in addition, $C^{\mathrm{Energy}}$ is computed from realized delivered output and locational prices, then applying a separate multiplicative value derate $v<1$ to $C^{\mathrm{Energy}}$ will generally double count the same mechanism.
+\end{proposition}
+
+\begin{proof}
+If delivered MWh already reflect curtailment, then the denominator in \$/MWh delivered already excludes curtailed energy. If $C^{\mathrm{Energy}}$ is computed from realized delivered output (MWh delivered) times realized locational prices, then the numerator already reflects the value reduction due to curtailed output. A further multiplicative derate reduces value again without a new mechanism, thereby double counting. \qedhere
+\end{proof}
+
+\begin{remark}[When $v$ is still valid]
+A value derate $v$ is valid when it captures a distinct mechanism not already embedded in delivered MWh or realized price/value construction—e.g., forced deliverability limits that reduce capacity accreditation payments, or contractual penalties for nondeliverable injections that are not captured by realized energy value.
+\end{remark}
+
+\subsection{Reliability term placement and interpretation}
+\label{sec:reliability_term_placement}
+
+The reliability adder $C^{\mathrm{Reliability}}$ is intended to price scarcity exposure that is \emph{not otherwise captured} by market value offsets. This requires conceptual clarity:
+
+\begin{itemize}
+  \item If the market value model already includes scarcity pricing that fully internalizes unserved energy welfare losses (rare in practice), then adding an EUE$\times$VOLL term would be redundant.
+  \item If scarcity pricing is capped, incomplete, or not welfare-consistent, then a reliability adder can be viewed as an externalized risk cost that ASCDE brings back into the ranking objective.\footnote{Real markets typically cap prices and do not fully internalize welfare VOLL across all shortage circumstances; hence the need for explicit reliability valuation layers for planning/selection decisions.}
+\end{itemize}
+
+\subsection{Reliability term options: CONE proxy vs. EUExVOLL}
+\label{sec:reliability_options}
+
+We allow three reliability term families, chosen depending on decision context:
+
+\subsubsection{(i) CONE-based proxy}
+\begin{equation}
+C_{\mathrm{Reliability},i}^{\mathrm{CONE}}
+=
+\frac{(1-\ELCC_i)\CONE}{\mathrm{MWh}_{\mathrm{yr,kW},i}}.
+\end{equation}
+This is primarily a planning/entry-cost proxy anchored to accreditation.
+
+\subsubsection{(ii) EUExVOLL intensity (Rel\_A)}
+\begin{equation}
+C_{\mathrm{Reliability},i}^{\RelA(\omega)}
+=
+\frac{\EUE_{\mathrm{kW\text{-}yr,system}}^{(\omega)}\cdot \VOLL^{(\omega)}}{\mathrm{MWh}_{\mathrm{yr,kW},i}^{(\omega)}}.
+\end{equation}
+
+\subsubsection{(iii) Exposure-scaled EUExVOLL (Rel\_B)}
+\begin{equation}
+C_{\mathrm{Reliability},i}^{\RelB(\omega)}
+=
+\frac{\EUE_{\mathrm{kW\text{-}yr,system}}^{(\omega)}\cdot \phi(\ELCC_i^{(\omega)};\gamma)\cdot \VOLL^{(\omega)}}{\mathrm{MWh}_{\mathrm{yr,kW},i}^{(\omega)}}.
+\end{equation}
+
+\subsection{Hybrid reliability term (decision posture control)}
+\label{sec:hybrid_rel_term}
+
+Because CONE-based proxies and EUE$\times$VOLL terms encode different philosophies (entry-cost proxy vs scarcity magnitude), the model can adopt either:
+
+\paragraph{Hard hybrid (queue triage posture).}
+\begin{equation}
+C_{\mathrm{Reliability}}^{\mathrm{hybrid}}
+=
+\max\left(
+C_{\mathrm{Reliability}}^{\mathrm{CONE}},
+C_{\mathrm{Reliability}}^{\EUE\times \VOLL}
+\right).
+\end{equation}
+This ensures the reliability penalty is never \emph{below} either planning proxy or scarcity magnitude posture.
+
+\paragraph{Soft hybrid (procurement posture).}
+\begin{equation}
+C_{\mathrm{Reliability}}^{\mathrm{hybrid}}
+=
+\lambda C_{\mathrm{Reliability}}^{\mathrm{CONE}}
++
+(1-\lambda)C_{\mathrm{Reliability}}^{\EUE\times \VOLL},
+\qquad \lambda\in[0,1].
+\end{equation}
+Here $\lambda$ is explicitly a governance lever: a higher $\lambda$ means more reliance on planning constructs, while lower $\lambda$ means more reliance on scarcity magnitude.\footnote{This is an underdetermined policy choice: the evidence does not uniquely force a single $\lambda$. The correct value depends on institutional posture toward scarcity risk, political tolerance for high-cost procurement, and confidence in the adequacy study scenario calibration.}
+
+\subsection{Implementation note: scenario coherence requirement}
+\label{sec:scenario_coherence}
+
+To remain coherent, each scenario $\omega$ must define:
+\begin{itemize}
+  \item $\EUE_{\mathrm{system}}^{(\omega)}$ (bound to a named LOLE study case),
+  \item $\VOLL^{(\omega)}$ (with interpretation and sensitivity),
+  \item delivered-energy normalization $\mathrm{MWh}_{\mathrm{yr,kW}}^{(\omega)}$ (including storage/DR throughput assumptions),
+  \item and market value offsets $C_{\mathrm{Market}}^{(\omega)}$ computed under consistent dispatch/price assumptions.
+\end{itemize}
+
+Mixing baseline market values with stress EUE (or vice versa) can distort rankings.\footnote{A common failure is to use stress EUE to penalize resources while keeping baseline market values and CF/throughput assumptions, which implicitly assumes the market does not respond to scarcity even while reliability risk worsens. If the objective is a stress-test ranking, at minimum the reliability adder should be stress-consistent even if market values are held fixed; but the assumption must be declared.}
+
+\newpage
+
+% =========================
+% Mathematical Derivations (Dissertation-grade)
+% =========================
+\section{Mathematical Derivations}
+\label{sec:math_derivations}
+
+This section derives the reliability terms used in the ASCDE framework and establishes (i) unit discipline, (ii) the relationship between accreditation proxies and scarcity-magnitude monetization, and (iii) the precise interpretation of Rel\_A and Rel\_B as scarcity-intensity allocations rather than causal marginal reliability contributions. Where appropriate, we include short proofs to ensure the expressions are dimensionally correct and monotone in the intended drivers.
+
+\subsection{Preliminaries: units and normalization identities}
+\label{sec:prelim_units}
+
+Let resource $i$ be evaluated on a \$/MWh delivered basis. A reliability term $C_{\mathrm{Reliability},i}$ must therefore be expressible as:
+\begin{equation}
+C_{\mathrm{Reliability},i}
+=
+\frac{\text{(annualized reliability cost per kW-year)}}{\text{(delivered MWh per kW-year)}}.
+\label{eq:reliability_unit_skeleton}
+\end{equation}
+
+\subsubsection{Delivered MWh per kW-year (generator-like resources)}
+For generator-like resources (thermal, wind, solar), define:
+\begin{equation}
+\mathrm{MWh}_{\mathrm{yr,kW},i} = \mathrm{CF}_i\cdot 8760,
+\label{eq:mwh_per_kwyr}
+\end{equation}
+where $\mathrm{CF}_i$ is capacity factor. This identity is valid when CF is defined as average delivered output / nameplate over the same horizon as the cost normalization.\footnote{If the study scenario implies structural curtailment or forced-outage changes, then $\mathrm{CF}_i$ should be scenario-adjusted or replaced by effective delivered energy from dispatch simulation.}
+
+\subsubsection{EUE normalization}
+Adequacy studies may report EUE in different unit systems. We explicitly distinguish:
+\begin{align}
+\EUE_{\mathrm{MW\text{-}yr}} &:= \text{MWh unserved per MW-year (MWh/MW-yr)},\\
+\EUE_{\mathrm{kW\text{-}yr}} &:= \frac{\EUE_{\mathrm{MW\text{-}yr}}}{1000} \quad \text{(MWh/kW-yr)}.
+\end{align}
+When studies report total EUE over a horizon, convert to a per MW-year basis by dividing by the effective MW-years of load served in the study horizon.\footnote{In many RA reports, EUE may be reported for a specific season, zone, or horizon. Production implementations should retain the native reporting segmentation (seasonal, zonal) rather than annualizing prematurely \cite{MISO_LOLE_2026_2027}.}
+
+\subsubsection{Annualized reliability cost per kW-year from EUE and VOLL}
+If $\VOLL$ is expressed in \$/MWh, then:
+\begin{equation}
+\left(\EUE_{\mathrm{kW\text{-}yr}}\right)\cdot \VOLL
+\quad \text{has units}\quad
+\left(\frac{\mathrm{MWh}}{\mathrm{kW\text{-}yr}}\right)\cdot \left(\frac{\$}{\mathrm{MWh}}\right)
+=
+\frac{\$}{\mathrm{kW\text{-}yr}}.
+\label{eq:eue_voll_kwyr}
+\end{equation}
+
+\begin{proposition}[Unit consistency for EUE$\times$VOLL reliability terms]
+If $C_{\mathrm{Reliability},i}$ is defined as
+\[
+C_{\mathrm{Reliability},i} = \frac{\EUE_{\mathrm{kW\text{-}yr}}\cdot \VOLL}{\mathrm{MWh}_{\mathrm{yr,kW},i}},
+\]
+then $C_{\mathrm{Reliability},i}$ has units \$/MWh delivered.
+\end{proposition}
+
+\begin{proof}
+By \eqref{eq:eue_voll_kwyr}, the numerator has units \$/kW-yr. The denominator has units MWh/kW-yr. Dividing yields \$/MWh. \qedhere
+\end{proof}
+
+\subsection{Conventional Reliability Term (CONE-based)}
+\label{sec:cone_based_term}
+
+\subsubsection{Definition}
+The conventional accreditation proxy is:
+\begin{equation}
+C_{\mathrm{Reliability},i}^{\mathrm{CONE}}
+=
+\frac{\left(1-\ELCC_i\right)\CONE}{\mathrm{MWh}_{\mathrm{yr,kW},i}}.
+\label{eq:cone_term}
+\end{equation}
+
+\subsubsection{Interpretation}
+\begin{itemize}
+  \item $(1-\ELCC_i)$ is interpreted as a non-firmness fraction: the portion of nameplate not credited for adequacy.\footnote{This is a stylized interpretation; in practice ELCC can be seasonal and location-dependent and may incorporate correlation structure between resource output and net load \cite{NERC_ProbAssess_Guideline}.}
+  \item $\CONE$ is the annualized \$/kW-yr reference entrant cost used in capacity constructs and demand curves \cite{MISO_RBDC_2022, MISO_CONE_Update_2024}.
+  \item Dividing by $\mathrm{MWh}_{\mathrm{yr,kW},i}$ converts an annual capacity-cost proxy into a delivered-energy unit basis.
+\end{itemize}
+
+\subsubsection{Structural critique (why this term is not scarcity-responsive)}
+Equation \eqref{eq:cone_term} changes materially only if $\CONE$, $\ELCC_i$, or the normalization changes. It is not directly responsive to scenario-level scarcity magnitude (e.g., higher EUE under adverse conditions), unless those conditions also change ELCC or CONE.\footnote{CONE is often updated periodically; scarcity magnitude can change materially year-to-year and season-to-season. Hence EUE-based scaling is introduced to align the adder with the adequacy study’s implied shortage magnitude \cite{MISO_LOLE_2026_2027}.}
+
+\subsection{Reliability Term with LOLE/EUE and VOLL (Replacement Formulations)}
+\label{sec:eue_voll_terms}
+
+We now define two replacement formulations that monetize scarcity magnitude through EUE and VOLL.
+
+\subsubsection{Rel\_A (System EUE intensity allocation)}
+\label{sec:relA}
+
+\paragraph{Definition.}
+\begin{equation}
+C_{\mathrm{Reliability},i}^{\RelA(\omega)}
+=
+\frac{\EUE_{\mathrm{kW\text{-}yr,system}}^{(\omega)}\cdot \VOLL^{(\omega)}}{\mathrm{MWh}_{\mathrm{yr,kW},i}^{(\omega)}}.
+\label{eq:relA}
+\end{equation}
+
+\paragraph{Interpretation.}
+Rel\_A treats $\EUE_{\mathrm{system}}^{(\omega)}\cdot \VOLL^{(\omega)}$ as a \emph{system scarcity intensity} (annualized \$/kW-yr) and allocates it across resources based on the resource’s delivered MWh volume (per kW-year). It does not attribute causality; it embeds system scarcity posture into the ranking layer.\footnote{Rel\_A is best understood as a stress-indexed ``shadow surcharge'' on energy delivery in a scarcity environment. It is intentionally conservative in technological attribution.}
+
+\paragraph{Monotonicity.}
+\begin{equation}
+\frac{\partial C_{\mathrm{Reliability},i}^{\RelA}}{\partial \EUE_{\mathrm{system}}} \ge 0,
+\qquad
+\frac{\partial C_{\mathrm{Reliability},i}^{\RelA}}{\partial \VOLL} \ge 0,
+\end{equation}
+provided $\mathrm{MWh}_{\mathrm{yr,kW},i}>0$.
+
+\subsubsection{Rel\_B (Exposure-scaled EUE intensity)}
+\label{sec:relB}
+
+Rel\_B introduces a reduced-form exposure mapping, which defaults to $(1-\ELCC_i)$ in the original excerpt but is generalized here.
+
+\paragraph{Exposure mapping.}
+\begin{equation}
+\phi(\ELCC_i;\gamma) = \left(1-\ELCC_i\right)^\gamma,\qquad \gamma\ge 1.
+\label{eq:phi}
+\end{equation}
+The original linear form is recovered by $\gamma=1$:
+\[
+\phi(\ELCC_i;1) = 1-\ELCC_i.
+\]
+
+\paragraph{Definition.}
+\begin{equation}
+C_{\mathrm{Reliability},i}^{\RelB(\omega)}
+=
+\frac{\EUE_{\mathrm{kW\text{-}yr,system}}^{(\omega)}\cdot \phi(\ELCC_i^{(\omega)};\gamma)\cdot \VOLL^{(\omega)}}{\mathrm{MWh}_{\mathrm{yr,kW},i}^{(\omega)}}.
+\label{eq:relB}
+\end{equation}
+
+\paragraph{Interpretation.}
+Rel\_B assumes that resources with lower ELCC are more exposed to scarcity hours and therefore should bear a larger share of the system scarcity intensity. This is a modeling choice that should be sensitivity-tested in $\gamma$ and, in production, should use seasonal ELCC where available.\footnote{Seasonal ELCC is essential when scarcity is seasonally concentrated (e.g., winter). Using annual ELCC can hide the fact that a resource’s adequacy contribution is not uniform across seasons, potentially misallocating exposure penalties \cite{MISO_LOLE_2026_2027}.}
+
+\paragraph{Boundary behavior.}
+\begin{itemize}
+  \item If $\ELCC_i \rightarrow 1$, then $\phi(\ELCC_i;\gamma)\rightarrow 0$ and Rel\_B approaches zero.\footnote{This reflects the modeling stance that near-firm resources are minimally exposed under scarcity, but it can understate scarcity exposure for firm resources that may still face fuel deliverability or correlated outages. If fuel constraints are relevant, incorporate an additional exposure factor (Section \ref{sec:exposure_extensions}).}
+  \item If $\ELCC_i \rightarrow 0$, then $\phi(\ELCC_i;\gamma)\rightarrow 1$ and Rel\_B approaches Rel\_A.
+\end{itemize}
+
+\subsection{Extension: exposure should not be only ELCC (fuel and deliverability factors)}
+\label{sec:exposure_extensions}
+
+In scarcity regimes where fuel deliverability, common-mode outages, or transmission constraints drive shortage risk, ELCC alone can be an incomplete exposure proxy. A more general exposure factor can be written as:
+\begin{equation}
+\Phi_i^{(\omega)}
+=
+\phi(\ELCC_i^{(\omega)};\gamma)\cdot \psi_i^{(\omega)},
+\label{eq:Phi_general}
+\end{equation}
+where $\psi_i^{(\omega)}$ captures non-ELCC exposure channels (fuel risk, deliverability constraints, correlated outage risk). For example:
+\begin{equation}
+\psi_i^{(\omega)} = (1-\mathrm{Avail}_i^{(\omega)})^\kappa \cdot (1-\mathrm{Deliver}_i^{(\omega)})^\nu,
+\end{equation}
+with $(\kappa,\nu)\ge 0$ as tuning parameters.\footnote{This is optional but becomes important if winter scarcity is driven by gas deliverability constraints and correlated outages. ELCC may be high for thermal resources, yet their scarcity exposure can still be material in fuel-constrained events. MISO scenario studies should guide whether $\psi$ is warranted \cite{MISO_LOLE_2026_2027}.}
+
+Rel\_B then becomes:
+\begin{equation}
+C_{\mathrm{Reliability},i}^{\RelB(\omega)}
+=
+\frac{\EUE_{\mathrm{kW\text{-}yr,system}}^{(\omega)}\cdot \Phi_i^{(\omega)}\cdot \VOLL^{(\omega)}}{\mathrm{MWh}_{\mathrm{yr,kW},i}^{(\omega)}}.
+\label{eq:relB_general}
+\end{equation}
+
+\subsection{Storage and DR: reliability term derivations under throughput normalization}
+\label{sec:storage_dr_derivations}
+
+For storage and DR, replace $\mathrm{MWh}_{\mathrm{yr,kW},i}$ with throughput-normalized denominators.
+
+\subsubsection{Battery (4h) example denominator}
+\begin{equation}
+\mathrm{MWh}_{\mathrm{yr,kW}}^{\mathrm{batt}}
+=
+\eta\cdot N_{\mathrm{cycles}}\cdot 4.
+\label{eq:batt_den}
+\end{equation}
+Then:
+\begin{equation}
+C_{\mathrm{Reliability},\mathrm{batt}}^{\RelA(\omega)}
+=
+\frac{\EUE_{\mathrm{kW\text{-}yr,system}}^{(\omega)}\cdot \VOLL^{(\omega)}}{\eta\cdot N_{\mathrm{cycles}}^{(\omega)}\cdot 4}.
+\label{eq:relA_batt}
+\end{equation}
+
+\subsubsection{Demand response denominator}
+\begin{equation}
+\mathrm{MWh}_{\mathrm{yr,kW}}^{\mathrm{DR}}
+=
+\frac{\Delta h_{\mathrm{curt}}^{(\omega)}\cdot \rho^{(\omega)}}{1000},
+\label{eq:dr_den}
+\end{equation}
+and:
+\begin{equation}
+C_{\mathrm{Reliability},\mathrm{DR}}^{\RelA(\omega)}
+=
+\frac{\EUE_{\mathrm{kW\text{-}yr,system}}^{(\omega)}\cdot \VOLL^{(\omega)}}{\Delta h_{\mathrm{curt}}^{(\omega)}\cdot \rho^{(\omega)}/1000}.
+\label{eq:relA_dr}
+\end{equation}
+These expressions are identifiability-preserving: they require throughput inputs rather than silently inheriting CF placeholders.\footnote{In procurement contexts where RA MW is the primary objective, DR/EE should also be evaluated on RA-MW cost metrics in parallel to \$/MWh-based ASCDE to avoid misleading rankings when energy throughput is small but reliability value is high.}
+
+\subsection{Connecting back to the shadow price MRV (what is being approximated)}
+\label{sec:mrv_connection}
+
+Recall the marginal reliability value:
+\[
+\mathrm{MRV}=-\VOLL\cdot \frac{\partial \EUE}{\partial \mathrm{MW}}.
+\]
+Rel\_A and Rel\_B do not estimate $\partial \EUE/\partial \mathrm{MW}$. Instead, they approximate scarcity posture by using EUE \emph{levels} as an intensity signal. The implied approximation is:
+\begin{equation}
+\frac{\partial \EUE}{\partial \mathrm{MW}}
+\approx
+\alpha^{(\omega)}\cdot \frac{\EUE_{\mathrm{system}}^{(\omega)}}{\mathrm{MW}},
+\end{equation}
+for some unknown scaling $\alpha^{(\omega)}$ (not directly estimated here). Thus, the module should be described as a \emph{reduced-form scarcity internalization} rather than a marginal welfare calculation.\footnote{An upgrade path is to estimate marginal effects via perturbation runs around the study base case (finite differences) or via response surface modeling; see Section \ref{sec:upgrade_path}.}
+
+% =========================
+% Next section recommended:
+% Worked Example: Solar PV (expanded with footnotes + scenario coherence)
+
+\newpage
+% =========================
+
+
+\section{Energy-Limited Resources: Storage and Demand Response Normalization}
+\label{sec:storage_norm}
+
+The generator-style identity $\mathrm{MWh}_{\mathrm{yr,kW},i}=\mathrm{CF}_i\cdot 8760$ is not well-defined for storage and demand-side resources because annual delivered energy depends on (i) explicit duration/energy limits, (ii) dispatch frequency, (iii) charging opportunity constraints (especially under scarcity), and (iv) efficiency and performance uncertainty. Accordingly, storage and DR/EE must be normalized by \emph{throughput} rather than capacity factor.\footnote{This normalization is required to keep the reliability adder in \$/MWh consistent across technologies. It also prevents the common failure mode where a low-throughput, high-ELCC resource appears artificially expensive (or cheap) on an energy basis because the denominator is ill-posed.}
+
+\subsection{Battery: annual discharge energy per kW (throughput denominator)}
+Consider a battery with power rating of 1~kW and duration $H$ hours (e.g., $H=4$). The energy capacity per kW is $H$~kWh per full discharge. Let $N_{\mathrm{cycles}}^{(\omega)}$ denote the assumed \emph{equivalent full cycles} per year under scenario $\omega$ (baseline vs.\ stress), and let $\eta_{\mathrm{dis}}^{(\omega)}$ denote discharge-side efficiency (or use $\eta_{\mathrm{rt}}$ with explicit convention).\footnote{If $\eta_{\mathrm{rt}}$ is used, specify whether the throughput denominator is based on delivered discharge energy (preferred for \$/MWh delivered) or on charge energy. These differ by $\eta_{\mathrm{rt}}$ and can shift adders materially when $N_{\mathrm{cycles}}$ is large.}
+
+The delivered discharge energy per kW-year is:
+\begin{equation}
+\mathrm{MWh}^{\mathrm{batt}}_{\mathrm{yr,kW}}(\omega)
+=
+\eta_{\mathrm{dis}}^{(\omega)}\cdot N_{\mathrm{cycles}}^{(\omega)}\cdot \frac{H}{1000}.
+\label{eq:batt_throughput}
+\end{equation}
+
+\paragraph{Scenario-binding requirement.}
+Both $N_{\mathrm{cycles}}^{(\omega)}$ and $\eta_{\mathrm{dis}}^{(\omega)}$ must be scenario-bound. In stress conditions, $N_{\mathrm{cycles}}$ may increase (greater dispatch demand) or decrease (insufficient charging opportunity, binding congestion, or operational withholding), and any non-binding assumption can bias the reliability adder.\footnote{A defensible default is to report bands (P10/P50/P90) for $N_{\mathrm{cycles}}$ and propagate them into the ASCDE distribution. Degradation constraints (cycle limits) and availability derates should be explicit if the horizon is multi-year.}
+
+\subsection{Demand Response / Energy Efficiency: delivered MWh per enrolled kW}
+Let $\Delta h_{\mathrm{curt}}^{(\omega)}$ denote annual curtailment hours committed/achieved (per enrolled kW) and let $\rho^{(\omega)}$ denote the realized curtailed kW per enrolled kW (performance factor). Then annual curtailed energy per enrolled kW is $\Delta h_{\mathrm{curt}}\cdot \rho$ in kWh/kW-year, which must be converted to MWh/kW-year:
+\begin{equation}
+\mathrm{MWh}^{\mathrm{DR}}_{\mathrm{yr,kW}}(\omega)
+=
+\frac{\Delta h_{\mathrm{curt}}^{(\omega)}\cdot \rho^{(\omega)}}{1000}.
+\label{eq:dr_throughput}
+\end{equation}
+
+\paragraph{Measurement and uncertainty.}
+For RA scoring, $\rho$ should be treated as a distribution (P50/P90) reflecting telemetry, baseline methodology, and event performance uncertainty.\footnote{For DR specifically, the auditability of baselines and the risk of non-performance during correlated grid stress are central. A conservative implementation should use P90 deliverability for reliability-facing scoring while reporting P50 as an economic upside case. See probabilistic adequacy framing in \cite{NERC_ProbAssess_Guideline}.}
+
+\newpage
+
+\section{Baseline vs.\ Stress Results Table (Illustrative; verbatim values)}
+\label{sec:baseline_stress_table}
+
+\subsection{Assumption note (verbatim snapshot vs.\ production instantiation)}
+Table \ref{tab:baseline_stress} reproduces the excerpted values verbatim as an \emph{illustrative} ranking snapshot. A production implementation must: (i) bind $\EUE_{\mathrm{system}}$ to the specific MISO LOLE study case/season/LRZ, and (ii) recompute storage and DR denominators using Section \ref{sec:storage_norm} rather than CF placeholders.\footnote{MISO LOLE reporting is seasonal and zonal, and scarcity risk can migrate across seasons; seasonal/LRZ instantiation is therefore required for defensible policy scoring \cite{MISO_LOLE_PY2025_2026}.}
+
+\subsection{ASCDE arithmetic and sign convention}
+For the table below, the implied arithmetic is:
+\begin{equation}
+\ASCDE^{\RelA}_{i} = \mathrm{LCOE}_{i} - C_{\mathrm{Mkt},i} + C^{\RelA}_{\mathrm{Reliability},i},
+\label{eq:ascde_arithmetic}
+\end{equation}
+so that $C_{\mathrm{Mkt},i}>0$ is a \emph{credit} (reduces ASCDE) and $C_{\mathrm{Mkt},i}<0$ is a \emph{net penalty}.\footnote{This convention matches the rows (e.g., Solar: $40 - 14.8 + 0.61 \approx 25.81$). If you adopt the opposite convention elsewhere, fix it globally and restate \eqref{eq:ascde_arithmetic}.}
+
+\begin{table}[h!]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{l rrr r r rr rr rr}
+\toprule
+& & & & & \multicolumn{2}{c}{Reliability A} & \multicolumn{2}{c}{Reliability B} & \multicolumn{2}{c}{ASCDE (Rel A)} \\
+\cmidrule(lr){6-7} \cmidrule(lr){8-9} \cmidrule(lr){10-11}
+Resource
+& LCOE
+& ELCC
+& CF
+& \makecell[r]{$C_{\mathrm{Mkt}}$}
+& Base & Stress
+& Base & Stress
+& Base & Stress
+\\
+\midrule
+Gas CT          & 200 & 0.95 & 0.10 & -20.0 & 0.00 & 0.00 & 0.00 & 0.00 & 220.0 & 220.0 \\
+DR / EE         & 35  & 0.95 & 0.10 & -3.5  & 0.00 & 0.00 & 0.00 & 0.00 & 38.5  & 38.5  \\
+Solar           & 40  & 0.20 & 0.18 & 14.8  & 0.61 & 2.66 & 0.49 & 2.13 & 25.8  & 27.9  \\
+Wind (Onshore)  & 28  & 0.18 & 0.40 & 4.2   & 0.27 & 1.18 & 0.22 & 0.97 & 24.1  & 25.2  \\
+Solar + 4h      & 65  & 0.55 & 0.20 & 13.0  & 0.48 & 2.09 & 0.22 & 0.95 & 52.5  & 54.1  \\
+Battery 4h      & 170 & 0.85 & ---  & 0.0   & 0.66 & 2.88 & 0.10 & 0.43 & 170.7 & 172.9 \\
+\bottomrule
+\end{tabular}
+\caption{Baseline vs.\ Stress results under VOLL = \$12,000/MWh (illustrative; verbatim excerpt).}
+\label{tab:baseline_stress}
+\end{table}
+
+\subsection{Column definitions (required for defensibility)}
+\begin{itemize}
+  \item $C_{\mathrm{Mkt}}$: net market value credit (energy + ancillary + capacity), where $C_{\mathrm{Mkt}}>0$ reduces ASCDE via \eqref{eq:ascde_arithmetic}. State whether this is simulation-derived, empirical, or assumed.
+  \item CF: only applicable for generator-like resources. For DR/storage, replace CF with throughput terms \eqref{eq:batt_throughput} and \eqref{eq:dr_throughput}.
+\end{itemize}
+
+\subsection{Placeholder warning (storage and DR)}
+The DR/EE and Battery rows retain excerpted values while denominators remain placeholders. In the production version, recompute:
+\[
+C_{\mathrm{Reliability}}^{\RelA}=\frac{\EUE_{\mathrm{kW\text{-}yr,system}}\cdot \VOLL}{\mathrm{MWh}^{\mathrm{DR/batt}}_{\mathrm{yr,kW}}}
+\quad \text{using Section \ref{sec:storage_norm}.}
+\]
+
+\newpage
+
+
+\section{Sensitivity Analysis}
+\label{sec:sensitivity}
+
+\subsection{Sensitivity to VOLL (linear scaling)}
+Because $C_{\mathrm{Reliability}} \propto \VOLL$:
+\begin{equation}
+C_{\mathrm{Reliability}}\!\left(\VOLL'\right)
+=
+C_{\mathrm{Reliability}}\!\left(\VOLL\right)\cdot
+\frac{\VOLL'}{\VOLL}.
+\label{eq:voll_scaling}
+\end{equation}
+This makes $\VOLL$ an explicit governance lever rather than a hidden assumption.\footnote{MISO has discussed VOLL explicitly in shortage pricing/ORDC workstreams \cite{MISO_ScarcityPricing_VOLL_ORDC_2024, MISO_Updated_ShortagePricing_WhitePaper_2024}.}
+
+For Solar (Rel\_A baseline $=0.61~\$/\mathrm{MWh}$):
+\begin{itemize}
+  \item At $\VOLL=10{,}000$: $0.61\cdot \frac{10{,}000}{12{,}000}=0.51~\$/\mathrm{MWh}$
+  \item At $\VOLL=15{,}000$: $0.61\cdot \frac{15{,}000}{12{,}000}=0.76~\$/\mathrm{MWh}$
+\end{itemize}
+
+For Battery 4h (Rel\_A baseline $=0.66~\$/\mathrm{MWh}$):
+\begin{itemize}
+  \item At $\VOLL=10{,}000$: $0.55~\$/\mathrm{MWh}$
+  \item At $\VOLL=15{,}000$: $0.83~\$/\mathrm{MWh}$
+\end{itemize}
+
+\subsection{Sensitivity to scarcity magnitude (EUE band)}
+Operationally:
+\begin{equation}
+C_{\mathrm{Reliability}} \propto \EUE_{\mathrm{system}},
+\label{eq:eue_scaling}
+\end{equation}
+so the adder behaves as a ``scarcity thermostat'' driven by the LOLE study’s implied shortage magnitude \cite{MISO_LOLE_PY2025_2026, NERC_ProbAssess_Guideline}.
+
+\subsection{Elasticity reporting (recommended)}
+Define the local log-elasticities:
+\[
+\varepsilon_{\VOLL}=\frac{\partial \ln C_{\mathrm{Reliability}}}{\partial \ln \VOLL}=1,
+\qquad
+\varepsilon_{\EUE}=\frac{\partial \ln C_{\mathrm{Reliability}}}{\partial \ln \EUE_{\mathrm{system}}}=1,
+\]
+and (for generator-like resources):
+\[
+\varepsilon_{\mathrm{CF}}=\frac{\partial \ln C_{\mathrm{Reliability}}}{\partial \ln \mathrm{CF}}=-1.
+\]
+For storage and DR, replace CF with throughput elasticities on $N_{\mathrm{cycles}}, \eta, \Delta h_{\mathrm{curt}}, \rho$ accordingly.
+
+\subsection{Sensitivity to exposure nonlinearity \texorpdfstring{($\gamma$)}{(exponent gamma)}}
+Under $\phi(\ELCC;\gamma)$:
+\begin{equation}
+C_{\mathrm{Reliability},i}^{\RelB(\gamma)}
+=
+\frac{\EUE_{\mathrm{kW\text{-}yr,system}}\cdot \phi(\ELCC_i;\gamma)\cdot \VOLL}
+{\mathrm{MWh}_{\mathrm{yr,kW},i}}.
+\end{equation}
+Recommended structural reporting: $\gamma\in\{1,2,3\}$ and a qualitative interpretation of what level of nonlinearity is defensible given the planning posture (investment signal vs.\ scarcity penalty).
+
+\newpage
+
+\section{Policy Readout for MISO}
+\label{sec:policy}
+
+\subsection{Planning-standard years vs.\ stress years}
+\begin{itemize}
+  \item \textbf{Planning-standard years:} When $\EUE_{\mathrm{system}}$ is small, the EUE$\times$VOLL adder is mechanically small; CONE/Net CONE constructs remain the stronger ex-ante planning signal for resource entry and RA procurement design \cite{MISO_RBDC_WhitePaper_2023}.
+  \item \textbf{Stress years:} As LOLE/EUE projections worsen, EUE$\times$VOLL rises in a way that is transparent, scenario-bound, and automatically responsive to scarcity posture. Exposure scaling (Rel\_B) can prevent over-penalizing high-ELCC resources while still penalizing low-adequacy assets under stress.
+\end{itemize}
+
+\subsection{Queue triage module (aggressive; max-operator)}
+For queue triage, a conservative hybrid is:
+\begin{equation}
+C_{\mathrm{Reliability}}^{\mathrm{hybrid}}
+=
+\max\!\left(
+C_{\mathrm{Reliability}}^{\mathrm{CONE}},
+C_{\mathrm{Reliability}}^{\EUE\times \VOLL}
+\right),
+\label{eq:hybrid_max}
+\end{equation}
+then prioritize low $\ASCDE_{\mathrm{stress}}$ resources subject to deliverability constraints.\footnote{Seasonal/LRZ EUE should be used where available to avoid flattening heterogeneity in scarcity risk \cite{MISO_LOLE_PY2025_2026}.}
+
+\subsection{Procurement scoring module (smooth; convex combination)}
+For procurement, use:
+\begin{equation}
+C_{\mathrm{Reliability}}^{\mathrm{hybrid}}
+=
+\lambda\,C_{\mathrm{Reliability}}^{\mathrm{CONE}}
++
+(1-\lambda)\,C_{\mathrm{Reliability}}^{\EUE\times \VOLL},
+\qquad \lambda\in[0,1],
+\label{eq:hybrid_convex}
+\end{equation}
+where $\lambda$ encodes governance posture: higher $\lambda$ emphasizes investment-adequacy signaling; lower $\lambda$ emphasizes scarcity internalization.
+
+\subsection{RA procurement (scarcity-indexed adder)}
+Score bids with a scarcity-indexed adder:
+\begin{equation}
+\mathrm{Score}_i
+=
+\ASCDE_i
++
+\kappa\cdot
+\left(\EUE_{\mathrm{system}}\cdot \VOLL\right)\cdot \phi(\ELCC_i;\gamma),
+\label{eq:ra_score}
+\end{equation}
+with $\kappa$ reflecting procurement risk tolerance (often $\kappa=1$ as a default). This design is aligned with the broader trend of linking shortage pricing constructs and reliability-based demand curves to explicit valuation of scarcity \cite{MISO_ScarcityPricing_VOLL_ORDC_2024, MISO_RBDC_WhitePaper_2023}.
+
+\newpage
+
+\section{Limitations and Next Data Hooks}
+\label{sec:limitations}
+
+\subsection{Causal attribution limitation}
+Rel\_A/Rel\_B do not estimate $\partial \EUE/\partial \mathrm{MW}$ by technology, zone, or season. They are allocation/penalty layers intended to propagate modeled scarcity posture into economic ranking. A higher-fidelity upgrade is to estimate marginal impacts via finite-difference perturbations around LOLE base cases (technology- and LRZ-specific) and to replace $\phi(\ELCC)$ with calibrated marginal coefficients.\footnote{NERC probabilistic frameworks support reporting of LOLE/EUE across time granularities; marginal estimation requires additional scenario runs or a response-surface surrogate \cite{NERC_ProbAssess_Guideline}.}
+
+\subsection{Seasonal and locational heterogeneity}
+MISO adequacy risk is not uniform across seasons and zones; the production implementation should compute $C_{\mathrm{Reliability},i}^{(s,z)}$ and aggregate with explicit weights:
+\[
+C_{\mathrm{Reliability},i}=\sum_{s,z} w_{s,z}\,C_{\mathrm{Reliability},i}^{(s,z)},
+\qquad \sum_{s,z} w_{s,z}=1,
+\]
+using the same segmentation structure as the LOLE/EUE reporting \cite{MISO_LOLE_PY2025_2026}.
+
+\subsection{Storage and DR normalization uncertainty}
+Storage and DR must be normalized by explicit throughput/performance assumptions and scenario-bound. Reporting should include sensitivity bands over $N_{\mathrm{cycles}},\eta,\Delta h_{\mathrm{curt}},\rho$ rather than a single point.
+
+\subsection{Next data hooks (required to harden this module)}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabular}{p{0.26\textwidth} p{0.54\textwidth} p{0.14\textwidth}}
+\toprule
+Field & Why it matters (to ASCDE reliability module) & Priority \\
+\midrule
+Seasonal, LRZ EUE / LOLH & Prevents risk-flattening; enables $C^{(s,z)}$ construction & High \\
+Technology/LRZ marginal EUE curves & Enables $\partial \EUE/\partial \mathrm{MW}$ calibration; replaces reduced-form $\phi$ & High \\
+Storage dispatch/throughput assumptions (baseline vs stress) & Sets denominator for \$/MWh; avoids hidden bias & High \\
+DR performance distribution (P50/P90 $\rho$) & Converts enrollment to dependable curtailed MWh; defensible RA scoring & High \\
+VOLL documentation (market vs planning) & Aligns governance choice with published VOLL/shortage pricing work & Medium \\
+Market value $C_{\mathrm{Mkt}}$ lineage (energy/AS/capacity) & Prevents sign errors and double counting; enables reproducibility & Medium \\
+\bottomrule
+\end{tabular}
+\caption{Next data hooks to harden production deployment of the EUE$\times$VOLL reliability module.}
+\label{tab:next_data_hooks}
+\end{table}
+
+
+\newpage
+
+% =========================
+% Appendix: Empirical Instantiation / Lineage
+% =========================
+\appendix
+
+\section{Empirical Instantiation and Data Lineage Template}
+\label{app:instantiation}
+
+This appendix is a \emph{drop-in lineage scaffold}. Replace placeholders with your concrete dataset references (file names, sheet tabs, row/column ranges, and any transformation notes). The objective is that every numeric item in Table \ref{tab:baseline_stress} can be traced to an explicit source anchor.
+
+\subsection{Scenario binding: mapping baseline/stress to MISO LOLE study cases}
+\begin{itemize}
+  \item \textbf{Study reference:} \cite{MISO_LOLE_2026_2027}
+  \item \textbf{Baseline case name in study:} \underline{\hspace{3.5in}}
+  \item \textbf{Stress case name in study:} \underline{\hspace{3.5in}}
+  \item \textbf{Season(s) used:} \underline{\hspace{3.5in}}
+  \item \textbf{System $\EUE$ extraction location (page/table/figure):} \underline{\hspace{3.5in}}
+\end{itemize}
+
+\subsection{Field-by-field instantiation map (Table \ref{tab:baseline_stress})}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.18\textwidth} p{0.78\textwidth}}
+\toprule
+\textbf{Field} & \textbf{Source + transformation + notes} \\
+\midrule
+Resource & Taxonomy definition (e.g., resource class mapping table). \\
+LCOE & Source: \underline{\hspace{3.2in}}; Units: \$/MWh; Transform: \underline{\hspace{2.7in}}. \\
+ELCC & Source: \underline{\hspace{3.2in}}; Seasonal? Y/N; If seasonal, aggregation: \underline{\hspace{2.5in}}. \\
+CF & Source: \underline{\hspace{3.2in}}; Period: \underline{\hspace{2.9in}}; Notes: \underline{\hspace{2.8in}}. \\
+$v$ & Definition: \underline{\hspace{3.2in}}; Source: \underline{\hspace{3.0in}}; Apply to: \underline{\hspace{2.8in}}. \\
+$C_{\mathrm{Market}}$ & Components: energy/AS/capacity; Source(s): \underline{\hspace{2.7in}}; Sign convention: \underline{\hspace{2.7in}}. \\
+$\EUE_{\mathrm{system}}^{\mathrm{base}}$ & Source anchor (page/table): \underline{\hspace{3.2in}}; Convert MW-yr $\rightarrow$ kW-yr: /1000. \\
+$\EUE_{\mathrm{system}}^{\mathrm{stress}}$ & Source anchor (page/table): \underline{\hspace{3.2in}}; Convert MW-yr $\rightarrow$ kW-yr: /1000. \\
+VOLL & Baseline: \underline{\hspace{1.6in}}; Band: \underline{\hspace{1.9in}}; Rationale: literature/tariff. \\
+Rel\_A / Rel\_B & Computed fields; formula binding to chosen normalization (CF vs throughput). \\
+ASCDE Base/Stress & Full instantiation formula and reconciliation check: \underline{\hspace{3.1in}}. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Storage and DR throughput assumptions (required)}
+\begin{itemize}
+  \item Battery: $\eta=$\underline{\hspace{1.0in}}, $N_{\mathrm{cycles}}^{\mathrm{base}}=$\underline{\hspace{1.0in}}, $N_{\mathrm{cycles}}^{\mathrm{stress}}=$\underline{\hspace{1.0in}}.
+  \item DR/EE: $\Delta h_{\mathrm{curt}}^{\mathrm{base}}=$\underline{\hspace{1.0in}}, $\Delta h_{\mathrm{curt}}^{\mathrm{stress}}=$\underline{\hspace{1.0in}}, $\rho=$\underline{\hspace{1.0in}}.
+\end{itemize}
+
+\subsection{Reconciliation checklist}
+\begin{itemize}
+  \item Unit check: all intermediate values produce \$/MWh delivered.
+  \item Scenario check: baseline/stress EUE pulled from correctly labeled study case(s).
+  \item Storage check: reliability adder uses throughput, not CF placeholder.
+  \item Sign check: $C_{\mathrm{Market}}$ sign convention matches ASCDE subtraction.
+\end{itemize}
+
+\newpage
+
+%========================================================
+\section*{Exhibit B: Worked Example (Solar PV) --- Re-derived with Unit Discipline and Scenario Binding}
+\addcontentsline{toc}{section}{Exhibit B: Worked Example (Solar PV)}
+
+\subsection*{B.1 Inputs and scenario binding}
+We instantiate the reliability adders for Solar PV under two scenarios $\omega\in\{\text{baseline},\text{stress}\}$. Inputs:
+
+\begin{itemize}
+  \item Solar PV effective load carrying capability: $\ELCC_{\mathrm{PV}} = 0.20$.
+  \item Solar PV capacity factor: $\CF_{\mathrm{PV}} = 0.18$.
+  \item Annual delivered energy per kW-year:
+  \begin{equation}
+    \mathrm{MWh}_{\mathrm{yr,kW},\mathrm{PV}} = \CF_{\mathrm{PV}}\cdot 8760
+    = 0.18 \cdot 8760
+    = 1576.8\ \mathrm{kWh/kW\text{-}yr}
+    = 1.5768\ \mathrm{MWh/kW\text{-}yr}.
+  \end{equation}
+  \item System EUE (scenario-bound, in MWh/MW-year):
+  \[
+  \EUE_{\mathrm{system}}^{(\text{baseline})}=0.08,\qquad
+  \EUE_{\mathrm{system}}^{(\text{stress})}=0.35.
+  \]
+  \item Value of Lost Load: $\VOLL = 12{,}000\ \$/\mathrm{MWh}$.\footnote{This value is an explicit modeling lever, not a universal welfare constant; it should be sensitivity-tested and aligned to published VOLL/shortage pricing materials where possible \cite{MISO_VOLL_2022,ERCOT_VOLL_2013,Gorman2022_VoLLReview}.}
+\end{itemize}
+
+\subsection*{B.2 Unit conversion (required)}
+MISO LOLE reports EUE in $\mathrm{MWh/MW\text{-}yr}$. Convert to $\mathrm{MWh/kW\text{-}yr}$:
+\begin{equation}
+\EUE_{\mathrm{kW\text{-}yr}}^{(\omega)}
+=
+\frac{\EUE_{\mathrm{MW\text{-}yr}}^{(\omega)}}{1000}.
+\end{equation}
+Thus:
+\[
+\EUE_{\mathrm{kW\text{-}yr}}^{(\text{baseline})}=0.08/1000=0.00008,
+\qquad
+\EUE_{\mathrm{kW\text{-}yr}}^{(\text{stress})}=0.35/1000=0.00035.
+\]
+
+\subsection*{B.3 Reliability adders (Rel\_A and Rel\_B)}
+Recall:
+\begin{equation}
+C_{\mathrm{Reliability},i}^{\RelA}(\omega)
+=
+\frac{\EUE_{\mathrm{kW\text{-}yr,system}}^{(\omega)}\cdot \VOLL}{\mathrm{MWh}_{\mathrm{yr,kW},i}},
+\qquad
+C_{\mathrm{Reliability},i}^{\RelB}(\omega)
+=
+\frac{\EUE_{\mathrm{kW\text{-}yr,system}}^{(\omega)}\cdot (1-\ELCC_i)\cdot \VOLL}{\mathrm{MWh}_{\mathrm{yr,kW},i}}.
+\end{equation}
+
+\paragraph{Baseline scenario.}
+\begin{align}
+C_{\mathrm{Reliability},\mathrm{PV}}^{\RelA}(\text{baseline})
+&=
+\frac{0.00008\cdot 12{,}000}{1.5768}
+=
+\frac{0.96}{1.5768}
+\approx 0.609\ \$/\mathrm{MWh},
+\\
+C_{\mathrm{Reliability},\mathrm{PV}}^{\RelB}(\text{baseline})
+&=
+\frac{0.00008\cdot (1-0.20)\cdot 12{,}000}{1.5768}
+=
+\frac{0.768}{1.5768}
+\approx 0.487\ \$/\mathrm{MWh}.
+\end{align}
+
+\paragraph{Stress scenario.}
+\begin{align}
+C_{\mathrm{Reliability},\mathrm{PV}}^{\RelA}(\text{stress})
+&=
+\frac{0.00035\cdot 12{,}000}{1.5768}
+=
+\frac{4.2}{1.5768}
+\approx 2.664\ \$/\mathrm{MWh},
+\\
+C_{\mathrm{Reliability},\mathrm{PV}}^{\RelB}(\text{stress})
+&=
+\frac{0.00035\cdot 0.8\cdot 12{,}000}{1.5768}
+=
+\frac{3.36}{1.5768}
+\approx 2.131\ \$/\mathrm{MWh}.
+\end{align}
+
+\subsection*{B.3.1 Summary table (computed adders)}
+Table \ref{tab:exhibitB_pv_adders} summarizes the four reliability adders computed above.
+
+\begin{table}[h!]
+\centering
+\small
+\setlength{\tabcolsep}{10pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{l r}
+\toprule
+\textbf{Solar PV reliability adder} & \textbf{Value (\$/MWh delivered)} \\
+\midrule
+$C_{\mathrm{Reliability},\mathrm{PV}}^{\RelA}(\text{baseline})$ & $0.609$ \\
+$C_{\mathrm{Reliability},\mathrm{PV}}^{\RelB}(\text{baseline})$ & $0.487$ \\
+$C_{\mathrm{Reliability},\mathrm{PV}}^{\RelA}(\text{stress})$   & $2.664$ \\
+$C_{\mathrm{Reliability},\mathrm{PV}}^{\RelB}(\text{stress})$   & $2.131$ \\
+\bottomrule
+\end{tabular}
+\caption{Exhibit B reliability adders for Solar PV under baseline vs.\ stress scenarios.}
+\label{tab:exhibitB_pv_adders}
+\end{table}
+
+\subsection*{B.4 Interpretation and defensibility notes}
+\begin{enumerate}
+  \item \textbf{Scarcity intensity vs.\ attribution.} Rel\_A/Rel\_B do \emph{not} claim that PV causes the system EUE; rather, they allocate a system-level scarcity intensity (EUE$\times$VOLL) across delivered MWh as an economic ranking layer.\footnote{A causal attribution would require marginal analysis (e.g., $\partial \EUE/\partial \mathrm{MW}$) by technology and zone, which is typically not available in published LOLE summaries.}
+  \item \textbf{Why adders can look small.} Even under stress, the adder is modest relative to LCOE because EUE values are usually small in absolute $\mathrm{MWh/MW\text{-}yr}$ terms; the module is intended to scale automatically with modeled scarcity rather than dominate the cost stack.
+  \item \textbf{Exposure mapping.} Rel\_B uses $(1-\ELCC)$ as a reduced-form exposure proxy. Where calibration data exist, replace it with $\phi(\ELCC;\gamma)$ or with a marginal reliability coefficient by season and LRZ (see Limitations).
+\end{enumerate}
+
+\subsection*{B.4.1 ASCDE instantiation and reconciliation to Table \ref{tab:baseline_stress}}
+To reconcile Exhibit B with the Solar PV row in Table \ref{tab:baseline_stress}, instantiate ASCDE using the same sign convention used in the table:
+\begin{equation}
+\ASCDE_i
+=
+\mathrm{LCOE}_i
+-
+C_{\mathrm{Market},i}
++
+C_{\mathrm{Reliability},i}.
+\end{equation}
+
+For Solar PV (Table \ref{tab:baseline_stress}): $ \mathrm{LCOE}=40\ \$/\mathrm{MWh}$,
+$C_{\mathrm{Market}}=14.8\ \$/\mathrm{MWh}$, and
+$C_{\mathrm{Reliability}}^{\mathrm{RelA}}$ from Exhibit B.
+
+\paragraph{Baseline.}
+\begin{align}
+\ASCDE_{\mathrm{PV}}^{\RelA}(\text{baseline})
+&=
+40 - 14.8 + 0.609
+=
+25.809\ \$/\mathrm{MWh}
+\approx 25.81\ \$/\mathrm{MWh}.
+\end{align}
+
+\paragraph{Stress.}
+\begin{align}
+\ASCDE_{\mathrm{PV}}^{\RelA}(\text{stress})
+&=
+40 - 14.8 + 2.664
+=
+27.864\ \$/\mathrm{MWh}
+\approx 27.86\ \$/\mathrm{MWh}.
+\end{align}
+
+\begin{remark}[Table reconciliation]
+The reconciled values match the Solar PV row (ASCDE Rel\_A Base $\approx 25.81$, Stress $\approx 27.86$) up to rounding.\footnote{If your production model differs (e.g., applies $v$ multiplicatively to a subset of terms), this reconciliation block should be updated to reflect the implemented ASCDE operator sequence, and the table recomputed accordingly.}
+\end{remark}
+
+\subsection*{B.5 Micro-sensitivity to VOLL (closed form)}
+Because $C_{\mathrm{Reliability}}\propto \VOLL$, for Solar PV:
+\begin{equation}
+C_{\mathrm{Reliability},\mathrm{PV}}^{\RelA}(\VOLL')
+=
+0.609\cdot\frac{\VOLL'}{12{,}000}
+\quad (\text{baseline}).
+\end{equation}
+Thus:
+\[
+\VOLL'=10{,}000 \Rightarrow 0.508\ \$/\mathrm{MWh},
+\qquad
+\VOLL'=15{,}000 \Rightarrow 0.762\ \$/\mathrm{MWh}.
+\]
+
+
+
+
+
+
+\newpage
+
+\bibliographystyle{plain}
+\bibliography{references.bib} % <-- set to your .bib filename
+
+\end{document}
