@@ -15,16 +15,16 @@ We replace (or complement) accreditation/CONE-style reliability adders with a sc
 
 Two variants:
 - **Rel_A (system scarcity intensity):** allocates system EUE×VOLL per delivered MWh
-- **Rel_B (exposure-scaled):** applies an exposure proxy using **(1 − ELCC)** (with optional nonlinear extension \(\phi(\mathrm{ELCC};\gamma)\))
+- **Rel_B (exposure-scaled):** applies an exposure proxy using **(1 − ELCC)** (with optional nonlinear extension $`\phi(\mathrm{ELCC};\gamma)`$)
 
 ### Implemented sections (in `main.tex`)
 - Definitions + unit/normalization discipline (MW-yr → kW-yr; delivered-MWh denominators)
 - **Energy-limited normalization** for storage and DR/EE (throughput-based, not CF-based)
 - Baseline vs stress illustrative table (verbatim values + defensibility notes)
-- Sensitivity analysis: VOLL, EUE magnitude, exposure nonlinearity \(\gamma\)
+- Sensitivity analysis: VOLL, EUE magnitude, exposure nonlinearity $`\gamma`$
 - Policy modules:
   - **Queue triage** (max / hybrid reliability signal)
-  - **Procurement scoring** (smooth blend via \(\lambda\); scarcity-indexed adders)
+  - **Procurement scoring** (smooth blend via $`\lambda`$; scarcity-indexed adders)
 - Appendix: **Empirical instantiation + lineage template** (drop-in audit scaffold)
 - **Exhibit B**: worked example for Solar PV with arithmetic reconciliation
 
