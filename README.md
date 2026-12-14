@@ -1,5 +1,12 @@
 # Reliability-Adjusted ASCDE (MISO): LOLE/EUE → VOLL Substitution
 
+## Manuscripts and preservation · December 13, 2026
+
+[Manuscript and PDF catalog](docs/ARTIFACT_CATALOG.md) · [File identities and compilation gaps](docs/artifact-manifest-2026-12-13.json).
+
+The committed manuscript sources are indexed with their exact identities. A fresh compiled PDF was not established in this reconciliation; the catalog records the observed dependency or build gap.
+
+
 A LaTeX-first research module that integrates **MISO LOLE-study adequacy outputs**—especially **Expected Unserved Energy (EUE)**—into an **Adjusted System Cost of Delivered Electricity (ASCDE)** framework via **Value of Lost Load (VOLL)** monetization.
 
 This repo formalizes two reliability adders (Rel_A / Rel_B), provides unit discipline and normalization rules (including **energy-limited resources**), and derives queue-triage and RA-procurement scoring modules that bind to scarcity exposure.

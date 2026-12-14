@@ -1,0 +1,40 @@
+{
+  "schema": "nous.energy.artifact-catalog.v1",
+  "as_of": "2026-12-13 America/Detroit",
+  "repository": "nousentllc/Reliability-Adjusted-ASCDE-for-MISO-Resources",
+  "default_branch_commit_before_reconciliation": "3fa2fd7b64a639de4c767053538e80f99141e5ca",
+  "scope": "PDF, TeX, DOC/DOCX and bibliography inventory; explicitly named branch variants. Not a whole-repository mirror or proof replay.",
+  "main_artifacts": [
+    {
+      "path": "main.tex",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "fa50be5562ac52548c10b860b26481408f61b81b",
+      "size": 87206,
+      "url": "https://api.github.com/repos/nousentllc/Reliability-Adjusted-ASCDE-for-MISO-Resources/git/blobs/fa50be5562ac52548c10b860b26481408f61b81b",
+      "ref": "3fa2fd7b64a639de4c767053538e80f99141e5ca",
+      "branch": "main"
+    },
+    {
+      "path": "references.bib",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "544ce1e80c4b95367f54025f8289f936c71bff2f",
+      "size": 6743,
+      "url": "https://api.github.com/repos/nousentllc/Reliability-Adjusted-ASCDE-for-MISO-Resources/git/blobs/544ce1e80c4b95367f54025f8289f936c71bff2f",
+      "ref": "3fa2fd7b64a639de4c767053538e80f99141e5ca",
+      "branch": "main"
+    }
+  ],
+  "additional_unique_branch_artifacts": [],
+  "new_preserved_artifacts": [],
+  "compilation_gaps": [
+    {
+      "source_path": "main.tex",
+      "status": "not_rebuilt",
+      "reason": "! LaTeX Error: File `siunitx.sty' not found.",
+      "exit_code": 12
+    }
+  ],
+  "historical_rule": "Preservation is not endorsement or supersession. Private drafts retain their original privacy."
+}
