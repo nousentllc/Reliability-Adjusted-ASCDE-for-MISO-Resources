@@ -1,5 +1,33 @@
 # Reliability-Adjusted ASCDE (MISO): LOLE/EUE → VOLL Substitution
 
+## Research guide
+
+Reviewed 23 December 2026 · [Source revision 798f000c1](https://github.com/nousentllc/Reliability-Adjusted-ASCDE-for-MISO-Resources/tree/798f000c1d723229ebec750b34617727b42d3b8a)
+
+### Manuscript and publication
+
+[Reliability-adjusted ASCDE for MISO resources](main.tex) is available as manuscript source. The [catalog](docs/ARTIFACT_CATALOG.md) records the gap in compiled coverage.
+
+### Findings and implications
+
+One formulation spreads expected outage cost over delivered energy. The other assigns an exposure proxy. They answer different allocation questions.
+
+### Verification and Lean coverage
+
+The manuscript specifies two calculations using expected unserved energy and the value of lost load. This repository contains no Lean proof files.
+
+### Negative results and counterexamples
+
+Loss-of-load frequency alone does not determine how many megawatt-hours go unserved.
+
+### Open questions
+
+Which resource rankings survive both allocation rules and alternative outage valuations?
+
+### Versions and reproduction
+
+Reconcile annual dollars and delivered MWh for both formulations using identical scarcity inputs. [Recorded file identities](docs/artifact-manifest-2026-12-13.json)
+
 ## Manuscripts and preservation · December 13, 2026
 
 [Manuscript and PDF catalog](docs/ARTIFACT_CATALOG.md) · [File identities and compilation gaps](docs/artifact-manifest-2026-12-13.json).
@@ -37,11 +65,9 @@ Two variants:
 
 ---
 
-## Repository structure
+## Project files
 
-├── main.tex                 # Primary LaTeX manuscript
-├── references.bib           # BibTeX references (plain style)
-└── README.md
+[Manuscript](main.tex) · [Bibliography](references.bib)
 
 ## Citation Block
 
